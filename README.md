@@ -78,4 +78,4 @@ npm run deploy     # сборка и публикация на GitHub Pages (н�
 ```
 
 Потом: tin.bar → **My apps** → добавить адрес страницы → в коллекции TSB закрепить приложение плиткой
-(владелец коллекции может это сделать). Адрес `tin.bar/app/<slug>` — в `app/.env.local` как `VITE_TINBAR_APP_URL`.
+(владелец коллекции может это сделать). Приложение на tin.bar: https://tin.bar/app/2ea506to (по умолчанию в `app/src/config.ts`).
