@@ -1,0 +1,399 @@
+#include "imports/stdlib.fc";
+
+;;
+;;  Ton Street Boys minter
+;;
+;;  Sells the next NFT of the TSB collection (Getgems nft-collection-editable) for GUM.
+;;  The minter is the OWNER of the collection: the admin hands the collection over (collection op 3),
+;;  after that only the minter can mint. Nothing in the collection or in the NFT code changes.
+;;
+;;  Purchase (one transaction from the buyer's wallet, no backend):
+;;    1. buyer  -> own GUM wallet   jetton transfer(price GUM -> minter, response = buyer,
+;;                                  forward_ton_amount >= get_forward_ton())
+;;    2. minter GUM wallet -> minter  transfer_notification(amount, from = buyer)
+;;         trusted only from the minter's own GUM wallet (set once by the admin)
+;;    3a. OK (not paused, amount == price, enough TON forwarded):
+;;         minter -> collection  mint(index = next_index, item_ton, owner = buyer, content = "<index>.json")
+;;         minter -> buyer       excesses: whatever is left of the forwarded TON
+;;         The GUM stays on the minter's GUM wallet; the admin withdraws it (withdraw_jettons).
+;;    3b. not OK: the GUM goes back to the buyer with a comment (paused / wrong amount / not enough TON),
+;;         paid from the forwarded TON. If even that is too little, the GUM stays on the minter and the
+;;         admin can return it by hand (withdraw_jettons).
+;;
+;;  Index: the collection accepts only index == its next_item_index (402 otherwise), so the minter keeps
+;;  the same counter. While the minter owns the collection nobody else can mint, so they stay equal.
+;;  The admin sets the counter with `start` (read it from the collection's get_collection_data first).
+;;  If a mint bounces anyway (the minter is not the owner -> 401, a wrong counter -> 402), the minter
+;;  pauses itself, rewinds the counter to the bounced index and counts a failed mint; that buyer is paid
+;;  back by hand (the GUM is on the minter).
+;;
+;;  Admin: start / pause, price, TON amounts, withdraw TON and jettons, messages to the collection
+;;  (`to_collection`: edit content / royalty (op 4) or give ownership back (op 3, also pauses the minter);
+;;  mints (op 1, 2) are refused there so the counter cannot go wrong). Admin changes in two steps.
+;;
+
+;; ---------- op codes ----------
+int op::jetton_transfer() asm "0x0f8a7ea5 PUSHINT";       ;; TEP-74
+int op::transfer_notification() asm "0x7362d09c PUSHINT"; ;; TEP-74
+int op::excesses() asm "0xd53276db PUSHINT";
+int op::collection_mint() asm "1 PUSHINT";                ;; nft-collection-editable
+int op::collection_batch_mint() asm "2 PUSHINT";
+int op::collection_change_owner() asm "3 PUSHINT";
+
+int op::set_jetton_wallet() asm "0x18cb206a PUSHINT";
+int op::start() asm "0x2b8e9a51 PUSHINT";
+int op::set_paused() asm "0x00dc73fc PUSHINT";
+int op::set_price() asm "0x6a1f0c3d PUSHINT";
+int op::set_amounts() asm "0x4b2d9f17 PUSHINT";
+int op::withdraw_ton() asm "0x30ee853f PUSHINT";
+int op::withdraw_jettons() asm "0x7bd18a75 PUSHINT";
+int op::to_collection() asm "0x6c1f3a22 PUSHINT";
+int op::propose_admin() asm "0x027ced09 PUSHINT";
+int op::accept_admin() asm "0x7d5cdfed PUSHINT";
+
+;; ---------- errors ----------
+int error::not_admin() asm "401 PUSHINT";
+int error::jetton_wallet_already_set() asm "405 PUSHINT";
+int error::not_enough_ton() asm "406 PUSHINT";
+int error::no_jetton_wallet() asm "407 PUSHINT";
+int error::not_pending_admin() asm "408 PUSHINT";
+int error::bad_address() asm "409 PUSHINT";
+int error::forbidden_op() asm "410 PUSHINT";
+int error::bad_amount() asm "411 PUSHINT";
+int error::unknown_op() asm "0xffff PUSHINT";
+
+;; ---------- TON ----------
+;; On top of mint_ton the forwarded TON must pay the minter's gas (~0.004 TON) and the excess message.
+int mint_gas() asm "15000000 PUSHINT";         ;; 0.015 TON
+;; A refund is a jetton transfer from the minter's GUM wallet with a comment (~0.02 TON is used).
+int refund_ton() asm "40000000 PUSHINT";       ;; 0.04 TON
+int jetton_transfer_ton() asm "50000000 PUSHINT"; ;; admin withdrawals of jettons
+int min_storage() asm "50000000 PUSHINT";      ;; kept on the minter by withdraw_ton
+int min_item_ton() asm "50000000 PUSHINT";     ;; nft-item min_tons_for_storage
+int collection_fee_min() asm "2000000 PUSHINT"; ;; mint_ton - item_ton: the collection's own fees (~0.0011)
+
+;; TSB numbers go up to this one (tsb.config.ts maxIndex)
+int max_index() asm "21134615039 PUSHINT";
+
+;; ---------- storage ----------
+;; admin:MsgAddress collection:MsgAddress jetton_wallet:MsgAddress price:Coins next_index:uint64 paused:Bool
+;; ^[ item_ton:Coins mint_ton:Coins minted:uint64 failed_mints:uint32 pending_admin:MsgAddress ]
+
+global slice storage::admin;
+global slice storage::collection;
+global slice storage::jetton_wallet;   ;; addr_none until set by the admin
+global int   storage::price;           ;; GUM, in jetton units (9 decimals)
+global int   storage::next_index;      ;; = collection next_item_index while the minter owns it
+global int   storage::paused;
+global int   storage::item_ton;        ;; TON every new NFT gets (stays on it)
+global int   storage::mint_ton;        ;; TON sent to the collection with a mint (item_ton + collection fees)
+global int   storage::minted;          ;; NFTs minted by this minter
+global int   storage::failed_mints;    ;; mints that bounced (buyer paid, no NFT): pay them back by hand
+global slice storage::pending_admin;   ;; addr_none when no admin change is pending
+
+() load_data() impure inline {
+    slice ds = get_data().begin_parse();
+    storage::admin = ds~load_msg_addr();
+    storage::collection = ds~load_msg_addr();
+    storage::jetton_wallet = ds~load_msg_addr();
+    storage::price = ds~load_coins();
+    storage::next_index = ds~load_uint(64);
+    storage::paused = ds~load_int(1);
+    slice cfg = ds~load_ref().begin_parse();
+    storage::item_ton = cfg~load_coins();
+    storage::mint_ton = cfg~load_coins();
+    storage::minted = cfg~load_uint(64);
+    storage::failed_mints = cfg~load_uint(32);
+    storage::pending_admin = cfg~load_msg_addr();
+}
+
+() save_data() impure inline {
+    set_data(begin_cell()
+        .store_slice(storage::admin)
+        .store_slice(storage::collection)
+        .store_slice(storage::jetton_wallet)
+        .store_coins(storage::price)
+        .store_uint(storage::next_index, 64)
+        .store_int(storage::paused, 1)
+        .store_ref(begin_cell()
+            .store_coins(storage::item_ton)
+            .store_coins(storage::mint_ton)
+            .store_uint(storage::minted, 64)
+            .store_uint(storage::failed_mints, 32)
+            .store_slice(storage::pending_admin)
+            .end_cell())
+        .end_cell());
+}
+
+;; ---------- helpers ----------
+
+slice addr_none() asm "b{00} PUSHSLICE";
+
+int is_addr_none(slice addr) inline {
+    return addr.preload_uint(2) == 0;
+}
+
+;; addr_std in workchain 0 without anycast
+int is_basechain(slice addr) inline {
+    if (addr.slice_bits() != 267) {
+        return 0;
+    }
+    return addr.preload_uint(11) == 1024;
+}
+
+;; "<index>.json": the individual part of the NFT content, as tsb.config.ts itemContent()
+cell item_content(int index) inline {
+    int p = 1;
+    while (index >= p * 10) {
+        p *= 10;
+    }
+    builder b = begin_cell();
+    do {
+        b = b.store_uint(48 + (index / p) % 10, 8);
+        p /= 10;
+    } until (p == 0);
+    return b.store_slice(".json").end_cell();
+}
+
+() send_with_body_ref(slice to, int value, cell body, int mode) impure inline {
+    send_raw_message(begin_cell()
+        .store_uint(0x18, 6) ;; bounceable
+        .store_slice(to)
+        .store_coins(value)
+        .store_uint(1, 1 + 4 + 4 + 64 + 32 + 1 + 1) ;; body in ref
+        .store_ref(body)
+        .end_cell(), mode);
+}
+
+() send_simple(slice to, int value, int op, int query_id, int mode) impure inline {
+    send_raw_message(begin_cell()
+        .store_uint(0x10, 6) ;; non-bounceable
+        .store_slice(to)
+        .store_coins(value)
+        .store_uint(0, 1 + 4 + 4 + 64 + 32 + 1 + 1)
+        .store_uint(op, 32)
+        .store_uint(query_id, 64)
+        .end_cell(), mode);
+}
+
+;; Jetton transfer (TEP-74) from one of the minter's jetton wallets. A comment goes with 1 nanoTON
+;; so that wallets show it.
+() send_jetton_transfer(slice wallet, int query_id, int amount, slice to, slice response, slice comment, int value, int mode) impure inline {
+    builder body = begin_cell()
+        .store_uint(op::jetton_transfer(), 32)
+        .store_uint(query_id, 64)
+        .store_coins(amount)
+        .store_slice(to)
+        .store_slice(response)
+        .store_uint(0, 1); ;; no custom_payload
+    if (comment.slice_empty?()) {
+        body = body.store_coins(0).store_uint(0, 1);
+    } else {
+        body = body.store_coins(1).store_uint(1, 1).store_ref(begin_cell().store_uint(0, 32).store_slice(comment).end_cell());
+    }
+    send_with_body_ref(wallet, value, body.end_cell(), mode);
+}
+
+;; ---------- purchase ----------
+
+() on_payment(int my_balance, int msg_value, int query_id, int amount, slice buyer) impure inline {
+    slice reason = "";
+    if (storage::paused) {
+        reason = "Ton Street Boys: minting is paused, GUM returned";
+    } elseif (amount != storage::price) {
+        reason = "Ton Street Boys: wrong GUM amount, GUM returned";
+    } elseif (storage::next_index > max_index()) {
+        reason = "Ton Street Boys: all NFTs are minted, GUM returned";
+    } elseif (msg_value < storage::mint_ton + mint_gas()) {
+        reason = "Ton Street Boys: not enough TON attached, GUM returned";
+    } elseif (~ is_basechain(buyer)) {
+        return (); ;; an NFT cannot be minted to it: the GUM stays, the admin can return it
+    }
+
+    ifnot (reason.slice_empty?()) {
+        if (msg_value >= refund_ton()) {
+            ;; paid from the forwarded TON; the rest of it comes back to the buyer from the GUM wallet
+            send_jetton_transfer(storage::jetton_wallet, query_id, amount, buyer, buyer, reason, 0, 64);
+        }
+        return ();
+    }
+
+    int index = storage::next_index;
+    storage::next_index += 1;
+    storage::minted += 1;
+    save_data();
+
+    ;; everything is paid from the forwarded TON: keep the balance we had before this message
+    raw_reserve(my_balance - msg_value, 0);
+    ;; collection op 1: index, item TON, ^[owner, ^content]; query_id = index (it comes back in a bounce)
+    send_with_body_ref(storage::collection, storage::mint_ton, begin_cell()
+        .store_uint(op::collection_mint(), 32)
+        .store_uint(index, 64)
+        .store_uint(index, 64)
+        .store_coins(storage::item_ton)
+        .store_ref(begin_cell().store_slice(buyer).store_ref(item_content(index)).end_cell())
+        .end_cell(), 1);
+    ;; the rest of the forwarded TON -> buyer
+    send_simple(buyer, 0, op::excesses(), query_id, 128 + 2);
+}
+
+;; ---------- entry point ----------
+
+() recv_internal(int my_balance, int msg_value, cell in_msg_full, slice in_msg_body) impure {
+    slice cs = in_msg_full.begin_parse();
+    int flags = cs~load_uint(4);
+    slice sender = cs~load_msg_addr();
+
+    load_data();
+
+    if (flags & 1) { ;; bounced
+        in_msg_body~skip_bits(32); ;; 0xffffffff
+        int op = in_msg_body~load_uint(32);
+        if ((op == op::collection_mint()) & equal_slices(sender, storage::collection)) {
+            ;; nothing was minted: stop, so the next buyers are not charged, and rewind the counter
+            in_msg_body~skip_bits(64); ;; query_id
+            int index = in_msg_body~load_uint(64);
+            storage::next_index = min(storage::next_index, index);
+            storage::paused = true;
+            storage::failed_mints += 1;
+            save_data();
+        }
+        ;; a bounced jetton transfer: the jettons are still on our jetton wallet
+        return ();
+    }
+
+    if (in_msg_body.slice_bits() < 32) { ;; plain TON top-up
+        return ();
+    }
+
+    int op = in_msg_body~load_uint(32);
+    if (op == 0) { ;; text comment: top-up
+        return ();
+    }
+    int query_id = in_msg_body~load_uint(64);
+
+    if (op == op::transfer_notification()) {
+        ;; only our own GUM wallet is trusted; other jettons can be taken out with withdraw_jettons
+        if (is_addr_none(storage::jetton_wallet) | (~ equal_slices(sender, storage::jetton_wallet))) {
+            return ();
+        }
+        int amount = in_msg_body~load_coins();
+        slice buyer = in_msg_body~load_msg_addr();
+        on_payment(my_balance, msg_value, query_id, amount, buyer);
+        return ();
+    }
+    if (op == op::excesses()) {
+        return ();
+    }
+
+    ;; ---------- admin change, step 2 ----------
+    if (op == op::accept_admin()) {
+        throw_unless(error::not_pending_admin(), (~ is_addr_none(storage::pending_admin)) & equal_slices(sender, storage::pending_admin));
+        storage::admin = storage::pending_admin;
+        storage::pending_admin = addr_none();
+        save_data();
+        return ();
+    }
+
+    ;; ---------- admin operations ----------
+    throw_unless(error::not_admin(), equal_slices(sender, storage::admin));
+
+    if (op == op::set_jetton_wallet()) {
+        throw_unless(error::jetton_wallet_already_set(), is_addr_none(storage::jetton_wallet));
+        slice wallet = in_msg_body~load_msg_addr();
+        throw_unless(error::bad_address(), is_basechain(wallet));
+        storage::jetton_wallet = wallet;
+        save_data();
+        return ();
+    }
+    if (op == op::start()) {
+        ;; next_index = the collection's next_item_index (get_collection_data), read just before
+        throw_if(error::no_jetton_wallet(), is_addr_none(storage::jetton_wallet));
+        storage::next_index = in_msg_body~load_uint(64);
+        storage::paused = false;
+        save_data();
+        return ();
+    }
+    if (op == op::set_paused()) {
+        int paused = in_msg_body~load_int(1);
+        throw_if(error::no_jetton_wallet(), (~ paused) & is_addr_none(storage::jetton_wallet));
+        storage::paused = paused;
+        save_data();
+        return ();
+    }
+    if (op == op::set_price()) {
+        int price = in_msg_body~load_coins();
+        throw_unless(error::bad_amount(), price > 0);
+        storage::price = price;
+        save_data();
+        return ();
+    }
+    if (op == op::set_amounts()) {
+        int item_ton = in_msg_body~load_coins();
+        int mint_ton = in_msg_body~load_coins();
+        throw_unless(error::bad_amount(), (item_ton >= min_item_ton()) & (mint_ton >= item_ton + collection_fee_min()));
+        storage::item_ton = item_ton;
+        storage::mint_ton = mint_ton;
+        save_data();
+        return ();
+    }
+    if (op == op::withdraw_ton()) {
+        int amount = in_msg_body~load_coins(); ;; 0 = everything except min_storage
+        if (amount == 0) {
+            raw_reserve(min_storage(), 0);
+            send_simple(storage::admin, 0, op::excesses(), query_id, 128);
+        } else {
+            throw_unless(error::not_enough_ton(), my_balance - msg_value - amount >= min_storage());
+            send_simple(storage::admin, amount, op::excesses(), query_id, 64);
+        }
+        return ();
+    }
+    if (op == op::withdraw_jettons()) {
+        slice wallet = in_msg_body~load_msg_addr(); ;; our GUM wallet or any other jetton wallet of the minter
+        int amount = in_msg_body~load_coins();
+        slice to = in_msg_body~load_msg_addr();     ;; addr_none = admin
+        if (is_addr_none(to)) {
+            to = storage::admin;
+        }
+        throw_unless(error::not_enough_ton(), msg_value >= jetton_transfer_ton());
+        send_jetton_transfer(wallet, query_id, amount, to, storage::admin, "", 0, 64);
+        return ();
+    }
+    if (op == op::to_collection()) {
+        cell body = in_msg_body~load_ref();
+        int cop = body.begin_parse().preload_uint(32);
+        ;; mints only through purchases: they keep the counter right
+        throw_if(error::forbidden_op(), (cop == op::collection_mint()) | (cop == op::collection_batch_mint()));
+        if (cop == op::collection_change_owner()) {
+            ;; the collection leaves the minter: stop selling (start again after it comes back)
+            storage::paused = true;
+            save_data();
+        }
+        send_with_body_ref(storage::collection, 0, body, 64);
+        return ();
+    }
+    if (op == op::propose_admin()) {
+        slice new_admin = in_msg_body~load_msg_addr(); ;; addr_none cancels a pending change
+        throw_unless(error::bad_address(), is_addr_none(new_admin) | is_basechain(new_admin));
+        storage::pending_admin = new_admin;
+        save_data();
+        return ();
+    }
+
+    throw(error::unknown_op());
+}
+
+;; ---------- get methods ----------
+
+;; (admin, collection, jetton_wallet, price, next_index, paused, minted, failed_mints, item_ton, mint_ton, pending_admin)
+(slice, slice, slice, int, int, int, int, int, int, int, slice) get_minter_data() method_id {
+    load_data();
+    return (storage::admin, storage::collection, storage::jetton_wallet, storage::price, storage::next_index, storage::paused,
+            storage::minted, storage::failed_mints, storage::item_ton, storage::mint_ton, storage::pending_admin);
+}
+
+;; The least forward_ton_amount a purchase needs (jetton transfer to the minter).
+int get_forward_ton() method_id {
+    load_data();
+    return storage::mint_ton + mint_gas();
+}
