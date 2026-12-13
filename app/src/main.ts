@@ -1,4 +1,6 @@
 import './polyfills';
+import '@fontsource-variable/unbounded/wght.css';
+import '@fontsource-variable/geist/wght.css';
 import './style.css';
 import { runApp } from './app';
 import { TINBAR_APP_URL, TINBAR_ORIGIN } from './config';
@@ -17,10 +19,24 @@ const s = await startSession({ tin, tinbarOrigin: TINBAR_ORIGIN });
 if (s) {
     document.documentElement.lang = s.lang;
     runApp(s);
-    // the first screen is drawn in tin.bar's theme — now hide tin.bar's loader (no light flash)
-    requestAnimationFrame(() => void tin?.ready().catch(() => undefined));
+    // the first screen is drawn in tin.bar's theme and its fonts (at most a short wait) — now hide
+    // tin.bar's loader (no light flash, no font jump) and let the screen come in
+    void fontsReady().then(() => {
+        document.documentElement.classList.add('in');
+        requestAnimationFrame(() => void tin?.ready().catch(() => undefined));
+    });
 } else {
     showOpenInTinbar();
+    void fontsReady().then(() => document.documentElement.classList.add('in'));
+}
+
+function fontsReady(): Promise<unknown> {
+    const load = Promise.all([
+        document.fonts.load('600 16px "Unbounded Variable"'),
+        document.fonts.load('400 16px "Geist Variable"'),
+        document.fonts.load('600 16px "Geist Variable"'),
+    ]);
+    return Promise.race([load, new Promise((r) => setTimeout(r, 700))]).catch(() => undefined);
 }
 
 /** Opened outside tin.bar: the app works inside tin.bar only. */
@@ -29,20 +45,22 @@ function showOpenInTinbar(): void {
     const T = pickLang(lang);
     document.documentElement.lang = lang;
     document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    const box = document.createElement('section');
-    box.className = 'stub';
-    const icon = document.createElement('img');
-    icon.src = './icon.png';
-    icon.alt = '';
-    const title = document.createElement('h1');
-    title.textContent = T.title;
-    const text = document.createElement('p');
-    text.className = 'muted';
-    text.textContent = T.onlyInTinbar;
-    const link = document.createElement('a');
-    link.className = 'btn';
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
+        const e = document.createElement(tag);
+        e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+    };
+    const box = el('section', 'stub');
+    const pic = el('div', 'stub-pic');
+    for (const cls of ['stub-glow', 'stub-logo']) {
+        const img = el('img', cls);
+        img.src = './icon.png';
+        img.alt = '';
+        pic.append(img);
+    }
+    const link = el('a', 'cta', T.openInTinbar);
     link.href = TINBAR_APP_URL || 'https://tin.bar/apps';
-    link.textContent = T.openInTinbar;
-    box.append(icon, title, text, link);
+    box.append(pic, el('h1', 'stub-title', T.title), el('p', 'stub-text', T.onlyInTinbar), link);
     document.getElementById('app')!.append(box);
 }

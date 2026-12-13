@@ -5,6 +5,7 @@ const en = {
     openInTinbar: 'Open in tin.bar',
     onlyInTinbar: 'This app works inside tin.bar: your wallet and transfers go through it.',
 
+    live: 'Mint is open',
     price: 'Price',
     balance: 'Your balance',
     fee: 'Network fee',
@@ -12,12 +13,16 @@ const en = {
     feeHint: (item: string, attach: string) => `${item} TON stays on the NFT itself. ${attach} TON is attached, the rest comes back.`,
     next: 'Next',
     mint: (price: string) => `Mint for ${price} GUM`,
+    mintShort: 'Mint',
     signIn: 'Sign in to mint',
+    signInShort: 'Sign in',
     notEnough: (n: string) => `Not enough GUM: ${n} more needed`,
     noTon: (ton: string) => `You need ${ton} TON for the fee`,
     paused: 'Minting is paused',
     soon: 'Minting opens soon',
     loading: 'Loading…',
+    offline: 'No connection — retry',
+    retry: 'Retry',
     confirm: 'Confirm in the window and in your wallet…',
     minting: 'Minting… usually 10–30 seconds',
     slow: 'No NFT yet. If the mint did not go through, the GUM comes back by itself.',
@@ -32,6 +37,7 @@ const en = {
     aboutTitle: 'About',
     about:
         'Ton Street Boys is a closed digital club on TON. Every NFT is a unique PFP and a key to the inner circle. Each mint gives you the next number of the collection — what you get is a surprise.',
+    rarityTitle: 'Rarity',
     legendary: 'Legendary',
     common: 'Common',
     legendaryHint: 'Green NFTs are legendary',
@@ -40,8 +46,11 @@ const en = {
 
     historyTitle: 'Latest mints',
     historyEmpty: 'Nothing minted yet.',
+    historyError: 'Could not load the latest mints.',
+    total: (n: string) => `${n} minted`,
     you: 'you',
     justMinted: 'just minted',
+    contract: 'Minter contract',
 };
 const ru: typeof en = {
     title: 'Ton Street Boys',
@@ -49,19 +58,24 @@ const ru: typeof en = {
     openInTinbar: 'Открыть в tin.bar',
     onlyInTinbar: 'Это приложение работает внутри tin.bar: кошелёк и переводы — через него.',
 
+    live: 'Минт открыт',
     price: 'Цена',
     balance: 'Ваш баланс',
     fee: 'Комиссия',
     feeValue: (ton: string) => `≈ ${ton} TON`,
     feeHint: (item: string, attach: string) => `${item} TON остаются на самой NFT. К переводу ${attach} TON, излишек вернётся.`,
-    next: 'Номер',
+    next: 'Следующий',
     mint: (price: string) => `Минт за ${price} GUM`,
+    mintShort: 'Минт',
     signIn: 'Войти, чтобы минтить',
+    signInShort: 'Войти',
     notEnough: (n: string) => `Не хватает ${n} GUM`,
     noTon: (ton: string) => `Нужно ${ton} TON на комиссию`,
     paused: 'Минт на паузе',
     soon: 'Минт скоро откроется',
     loading: 'Загрузка…',
+    offline: 'Нет связи — повторить',
+    retry: 'Повторить',
     confirm: 'Подтвердите в окне и в кошельке…',
     minting: 'Минтим… обычно 10–30 секунд',
     slow: 'NFT пока не видно. Если минт не прошёл, GUM вернутся сами.',
@@ -76,6 +90,7 @@ const ru: typeof en = {
     aboutTitle: 'Описание',
     about:
         'Ton Street Boys — закрытый цифровой клуб на TON. Каждая NFT — уникальный PFP и ключ во внутренний круг. Минт выдаёт следующий номер коллекции — что выпадет, заранее не знает никто.',
+    rarityTitle: 'Редкость',
     legendary: 'Легендарная',
     common: 'Обычная',
     legendaryHint: 'Зелёные NFT — легендарные',
@@ -84,8 +99,11 @@ const ru: typeof en = {
 
     historyTitle: 'Последние минты',
     historyEmpty: 'Пока ничего не сминчено.',
+    historyError: 'Не удалось загрузить последние минты.',
+    total: (n: string) => `всего ${n}`,
     you: 'вы',
     justMinted: 'только что',
+    contract: 'Контракт минтера',
 };
 
 export type Texts = typeof en;
