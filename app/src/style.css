@@ -1,64 +1,46 @@
-/* Ton Street Boys mint — a quiet frame for loud art.
-   The interface is monochrome; the color comes from the NFTs themselves (the halo behind the portrait).
-   Display type: Unbounded (names, numbers). Text: Geist. Addresses: the system monospace.
-   The theme comes from tin.bar (or the system outside tin.bar): <html data-theme="dark">. */
+/* Ton Street Boys — a street issue.
+   Paper and ink (tin.bar's light and dark scheme); the art brings the color, the page adds only two:
+   the pink of the logo's tape (the mint, the stickers) and the green of the legendary NFTs.
+   Type: Sofia Sans Extra Condensed for everything set large, Sofia Sans for reading, the system mono for
+   addresses. Hard edges, rules instead of boxes, no shadows. */
 
 :root {
-    --display: 'Unbounded Variable', 'Unbounded', ui-sans-serif, system-ui, sans-serif;
-    --ui: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
-    --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
-    --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
-    --spring: cubic-bezier(0.25, 1.45, 0.4, 1);
-
-    --bg: #f4f3ef;
-    --bg-elev: #ffffff;
-    --fg: #0b0b0c;
-    --fg-2: rgba(11, 11, 12, 0.64);
-    --fg-3: rgba(11, 11, 12, 0.48);
-    --line: rgba(11, 11, 12, 0.09);
-    --line-2: rgba(11, 11, 12, 0.16);
-    --fill: rgba(11, 11, 12, 0.04);
-    --fill-2: rgba(11, 11, 12, 0.075);
-    --cta: #0b0b0c;
-    --cta-fg: #fafaf9;
-    --cta-shadow: rgba(11, 11, 12, 0.4);
-    --sheen: rgba(255, 255, 255, 0.24);
-    --spark-glow: 0 1px 5px rgba(20, 10, 0, 0.35);
-    --legend: #1fbf65;
-    --legend-text: #0b7a3b;
-    --legend-glow: rgba(31, 191, 101, 0.4);
-    --ok: #15803d;
-    --warn: #a16207;
-    --err: #b91c1c;
-    --halo: 0.7;
-    --grain: 0.05;
-    --shadow-art: 0 30px 50px -34px rgba(40, 25, 10, 0.45);
+    --paper: #ece7df;
+    --paper-2: #e1dbd1;
+    --ink: #151010;
+    --ink-2: #5d5550;
+    --ink-3: #948c85;
+    --line: rgba(21, 16, 16, 0.17);
+    --tape: #d67cca;
+    --tape-ink: #151010;
+    --legend: #22b462;
+    --legend-text: #0b7a3a;
+    --legend-ink: #0b1d11;
+    --warn: #a35a00;
+    --err: #b3261e;
+    --ok: #0b7a3a;
+    --display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+    --text: 'Sofia Sans Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --pad: 18px;
+    --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+    /* the print of a new NFT: keep in step with PRINT_MS in app.ts */
+    --print: 1.1s;
     color-scheme: light;
 }
-:root[data-theme='dark'] {
-    --bg: #0a0a0b;
-    --bg-elev: #18181b;
-    --fg: #f5f5f4;
-    --fg-2: rgba(245, 245, 244, 0.66);
-    --fg-3: rgba(245, 245, 244, 0.48);
-    --line: rgba(245, 245, 244, 0.09);
-    --line-2: rgba(245, 245, 244, 0.17);
-    --fill: rgba(245, 245, 244, 0.05);
-    --fill-2: rgba(245, 245, 244, 0.09);
-    --cta: #f5f5f4;
-    --cta-fg: #0a0a0b;
-    --cta-shadow: rgba(245, 245, 244, 0.22);
-    --sheen: rgba(10, 10, 11, 0.13);
-    --spark-glow: 0 0 10px rgba(255, 255, 255, 0.75);
-    --legend: #3cf08c;
-    --legend-text: #3cf08c;
-    --legend-glow: rgba(60, 240, 140, 0.45);
-    --ok: #4ade80;
-    --warn: #fbbf24;
-    --err: #f87171;
-    --halo: 0.85;
-    --grain: 0.06;
-    --shadow-art: 0 30px 60px -36px rgba(0, 0, 0, 0.8);
+[data-theme='dark'] {
+    --paper: #100d0c;
+    --paper-2: #1c1817;
+    --ink: #ede6dc;
+    --ink-2: #a59c93;
+    --ink-3: #6e665f;
+    --line: rgba(237, 230, 220, 0.16);
+    --tape: #e08ad4;
+    --legend: #3ddc7c;
+    --legend-text: #4be58a;
+    --warn: #f0a54a;
+    --err: #ff7a6e;
+    --ok: #4be58a;
     color-scheme: dark;
 }
 
@@ -68,269 +50,201 @@
     box-sizing: border-box;
 }
 html {
-    background: var(--bg);
+    background: var(--paper);
     -webkit-text-size-adjust: 100%;
-    transition: background-color 0.4s ease;
 }
 body {
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    font: 400 15px/1.5 var(--ui);
-    color: var(--fg);
+    font: 400 16px/1.45 var(--text);
+    color: var(--ink);
     overflow-x: hidden;
-    overflow-x: clip; /* the halo reaches past the screen edges */
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
 }
-/* a paper grain under everything: texture, and no banding in the glow */
-body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: var(--grain);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+::selection {
+    background: var(--tape);
+    color: var(--tape-ink);
 }
 h1,
 h2,
-p {
+p,
+dl,
+dd,
+figure {
     margin: 0;
+}
+img {
+    display: block;
 }
 button {
     font: inherit;
     color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    text-align: inherit;
+    cursor: pointer;
 }
-img {
-    display: block;
+button:disabled {
+    cursor: default;
 }
 [hidden] {
     display: none !important;
 }
 :focus-visible {
-    outline: 2px solid var(--fg);
+    outline: 2px solid var(--ink);
     outline-offset: 3px;
-}
-.label {
-    font: 500 11px/1.2 var(--ui);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--fg-3);
 }
 .icon {
     display: inline-flex;
-    width: 14px;
-    height: 14px;
     flex: none;
+    width: 1em;
+    height: 1em;
 }
 .icon svg {
     width: 100%;
     height: 100%;
 }
 
-/* ---------- layout ---------- */
+/* ---------- page ---------- */
 main {
-    width: 100%;
     max-width: 560px;
     margin: 0 auto;
-    padding: max(14px, env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
+    padding: 0 var(--pad) calc(96px + env(safe-area-inset-bottom));
 }
-.about,
-.history {
-    margin-top: 26px;
-}
-.foot {
-    margin-top: 14px;
-}
-/* the screen comes in once the fonts are here (main.ts adds .in) */
-html:not(.in) main > * {
+/* nothing shows before the fonts (at most a short wait); then the page fades in, the name rises */
+html:not(.in) main {
     opacity: 0;
 }
-html.in main > * {
-    animation: rise 0.9s var(--ease) both;
-    animation-delay: calc(var(--i, 0) * 70ms);
+html.in main {
+    animation: fade 0.4s ease both;
 }
 
-/* ---------- header ---------- */
+/* ---------- top line ---------- */
 .top {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
-    min-height: 44px;
+    height: 58px;
 }
 .logo {
-    width: 40px;
-    height: 40px;
-    flex: none;
-    border-radius: 12px;
-    object-fit: cover;
-    box-shadow: 0 0 0 1px var(--line), 0 8px 18px -10px rgba(0, 0, 0, 0.6);
+    width: 30px;
+    height: 30px;
+    border-radius: 3px;
 }
-.brand {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.wordmark {
-    font: 700 13px/1.1 var(--display);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-.live {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12.5px;
-    line-height: 1.2;
-    color: var(--fg-3);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.live span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.pulse {
-    display: none;
-    position: relative;
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-radius: 50%;
-}
-.live.is-live,
-.live.is-paused,
-.live.is-soon {
-    color: var(--fg-2);
-}
-.is-live .pulse {
-    display: block;
-    background: var(--ok);
-}
-.is-live .pulse::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--ok);
-    animation: ping 2s ease-out infinite;
-}
-.is-paused .pulse {
-    display: block;
-    background: var(--warn);
-}
-.is-soon .pulse {
-    display: block;
-    background: var(--fg-3);
-}
-.wallet {
-    flex: none;
-}
-.wallet-chip {
+.wallet-addr {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    height: 34px;
-    padding: 0 13px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--fill);
-    font: 500 12px/1 var(--mono);
-    color: var(--fg-2);
+    font: 500 12.5px/1 var(--mono);
+    letter-spacing: -0.01em;
 }
-.wallet-chip .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--ok);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+.mark {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    background: var(--legend);
 }
-button.wallet-chip {
-    cursor: pointer;
-    padding: 0 16px;
-    font: 600 13px/1 var(--ui);
-    color: var(--fg);
-    transition: background-color 0.2s, border-color 0.2s;
+.wallet-in {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 0;
+    font: 800 17px/1 var(--display);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.wallet-in .icon {
+    font-size: 15px;
+}
+
+/* ---------- masthead ---------- */
+/* the name fills the width exactly: its ink is 5.61 em wide at this tracking */
+.masthead,
+.stub {
+    container-type: inline-size;
+}
+.mast {
+    overflow: hidden;
+    margin-left: -0.012em;
+    font: 900 17.75cqw/0.74 var(--display);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.mast span {
+    display: block;
+}
+html:not(.in) .mast span {
+    transform: translateY(105%);
+}
+html.in .mast span {
+    animation: rise 0.9s var(--ease) both;
+}
+.dateline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 9px 0 11px;
+    border-top: 2px solid var(--ink);
+    font: 500 13px/1.25 var(--text);
+    color: var(--ink-2);
+}
+.tagline {
+    min-width: 0;
+}
+.live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: none;
+    font-weight: 650;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.live.is-paused .mark {
+    background: var(--warn);
+}
+.live.is-soon .mark {
+    background: var(--ink-3);
 }
 
 /* ---------- portrait ---------- */
 .stage {
-    position: relative;
-    isolation: isolate;
-    width: 100%;
-    aspect-ratio: 1;
-}
-.halo {
-    position: absolute;
-    inset: -12% -12% -16%;
-    z-index: -1;
-    pointer-events: none;
-}
-.halo img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0;
-    filter: blur(60px) saturate(1.6);
-    transform: translateY(4%) scale(0.86);
-    transition: opacity 1.6s ease;
-}
-.halo img.on {
-    opacity: var(--halo);
+    margin: 0 calc(var(--pad) * -1);
 }
 .art {
-    position: absolute;
-    inset: 0;
+    position: relative;
     display: block;
     width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 28px;
+    aspect-ratio: 1;
     overflow: hidden;
     isolation: isolate;
-    background: var(--fill-2);
-    cursor: pointer;
     container-type: inline-size;
-    box-shadow: var(--shadow-art);
-    transition: box-shadow 0.6s ease;
-}
-.art::after {
-    /* a hairline inside the edge, above the picture */
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 6;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-    pointer-events: none;
+    background: var(--paper-2);
 }
 .art.linkless {
     cursor: default;
 }
-.art.waiting::before {
-    content: '';
-    position: absolute;
-    inset: 0;
+.art:focus-visible {
+    outline-offset: -6px;
 }
-.art.waiting .scrim,
-.art.waiting .bars {
-    opacity: 0;
-}
-.art.legendary {
-    box-shadow: 0 0 0 2px var(--legend), 0 0 70px -10px var(--legend-glow), var(--shadow-art);
+/* no picture yet: a hatched blank, as on a layout sheet */
+.art.waiting,
+.tile.skeleton,
+.rare-pic:not(.loaded) {
+    background:
+        repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 9px),
+        var(--paper-2);
 }
 .slide {
     position: absolute;
@@ -339,411 +253,336 @@ button.wallet-chip {
     height: 100%;
     object-fit: cover;
     opacity: 0;
-    transform: scale(1.06);
-    transition: opacity 0.9s ease, transform 4.2s var(--ease);
 }
 .slide.on {
-    z-index: 1;
     opacity: 1;
-    transform: scale(1);
 }
-.scrim {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    transition: opacity 0.6s ease;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0%, transparent 17%, transparent 56%, rgba(0, 0, 0, 0.62) 100%);
+.slide.front {
+    z-index: 1;
 }
-.bars {
-    position: absolute;
-    top: 12px;
-    left: 14px;
-    right: 14px;
-    z-index: 3;
-    display: flex;
-    gap: 4px;
-    transition: opacity 0.3s;
-}
-.bars span {
-    position: relative;
-    flex: 1;
-    height: 2px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.3);
-}
-.bars span::after {
+.art.legendary::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: #fff;
-    transform: scaleX(0);
-    transform-origin: left;
-}
-.bars span.done::after {
-    transform: scaleX(1);
-}
-.bars span.now::after {
-    animation: fill var(--slide, 3400ms) linear forwards;
-}
-.caption {
-    position: absolute;
-    left: 18px;
-    right: 16px;
-    bottom: 16px;
     z-index: 3;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    color: #fff;
-    text-align: left;
-    transition: opacity 0.3s;
+    box-shadow: inset 0 0 0 5px var(--legend);
+    pointer-events: none;
 }
-.cap-text {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    min-width: 0;
+
+/* the mint is on its way: the latest NFTs flicker in black and white under a question mark */
+.art.shuffle .slide {
+    filter: grayscale(1) contrast(1.35) brightness(0.92);
 }
-.cap-kicker {
-    font: 600 10.5px/1 var(--ui);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    opacity: 0.75;
+.art.shuffle .slide.print {
+    filter: none;
 }
-.cap-num {
-    font: 700 30px/0.9 var(--display);
-    letter-spacing: -0.02em;
-    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
-}
-.chip {
-    flex: none;
-    padding: 7px 10px;
-    border-radius: 999px;
-    font: 600 10.5px/1 var(--ui);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-.chip.common {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-}
-.chip.legendary {
-    color: #03140a;
-    background: var(--legend);
-    box-shadow: 0 0 24px var(--legend-glow);
-}
-.open-hint {
-    position: absolute;
-    top: 26px;
-    right: 14px;
-    z-index: 3;
-    width: 34px;
-    height: 34px;
-    padding: 10px;
-    border-radius: 50%;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.3);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity 0.3s, transform 0.3s var(--ease);
-}
-@media (hover: hover) {
-    .art:not(.linkless):not(.shuffle):hover .slide.on {
-        transform: scale(1.03);
-        transition: opacity 0.9s ease, transform 0.8s var(--ease);
-    }
-    .art:not(.linkless):not(.shuffle):hover .open-hint {
-        opacity: 1;
-        transform: none;
-    }
-}
-/* minting: the latest NFTs flick by under a big question mark */
 .mystery {
     position: absolute;
     inset: 0;
-    z-index: 4;
+    z-index: 2;
     display: grid;
     place-items: center;
-    font: 800 110px/1 var(--display);
-    font-size: 34cqw;
-    color: #fff;
-    text-shadow: 0 10px 60px rgba(0, 0, 0, 0.35);
+    padding-top: 6cqw;
+    font: 900 78cqw/0.7 var(--display);
+    color: #f4efe7;
     opacity: 0;
-    transform: scale(0.8);
-    transition: opacity 0.4s ease, transform 0.6s var(--spring);
     pointer-events: none;
-}
-.art.shuffle {
-    cursor: progress;
-}
-.art.shuffle .slide {
-    filter: blur(14px) saturate(1.35) brightness(0.82);
-    transform: scale(1.14);
-    transition: opacity 0.14s linear;
 }
 .art.shuffle .mystery {
-    opacity: 0.95;
-    transform: none;
-    animation: breathe 1.6s ease-in-out infinite;
+    opacity: 1;
 }
-.art.shuffle .caption,
-.art.shuffle .bars {
+.art.printing .mystery {
     opacity: 0;
-}
-/* the reveal: out of the blur, a flash, a pop; legendary pulses green */
-.flash {
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    background: #fff;
-    opacity: 0;
-    pointer-events: none;
-}
-.art.reveal {
-    animation: pop 0.9s var(--spring) both;
-}
-.art.reveal.legendary {
-    animation: pop 0.9s var(--spring) both, legend 2.2s 0.3s ease-out 2;
-}
-.art.reveal .flash {
-    animation: flash 1s ease-out both;
-}
-.art.reveal .caption {
-    animation: rise 0.7s 0.45s var(--ease) both;
-}
-.slide.unblur {
-    animation: unblur 1.2s var(--ease) both;
-}
-.sparks {
-    position: absolute;
-    inset: 0;
-    z-index: 7;
-    pointer-events: none;
-}
-.sparks i {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin: -3.5px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: var(--spark-glow);
-    opacity: 0;
-    animation: spark 1.25s cubic-bezier(0.12, 0.75, 0.25, 1) var(--d, 0ms) forwards;
-}
-.sparks i.g {
-    background: var(--legend);
-    box-shadow: 0 0 12px var(--legend);
+    transition: opacity 0.25s;
 }
 
-/* ---------- mint panel ---------- */
-.buy {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
+/* found: the new NFT prints over the flicker, top to bottom, under a scanner light */
+.slide.print {
+    animation: print var(--print) cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
 }
-.hero {
-    display: none;
+.scan {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -2px;
+    z-index: 4;
+    height: 3px;
+    background: #fff;
+    box-shadow:
+        0 0 22px 8px rgba(255, 255, 255, 0.55),
+        0 0 3px 1px #fff;
+    opacity: 0;
+    pointer-events: none;
 }
-.price-row {
-    display: flex;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 16px;
+.art.printing .scan {
+    animation: scan var(--print) cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
 }
-.price,
-.next {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
+
+/* then a sticker lands on it — the logo's pink tape, green for a legendary one */
+.sticker {
+    position: absolute;
+    left: 6%;
+    bottom: 8%;
+    z-index: 5;
+    display: grid;
+    gap: 1.6cqw;
+    padding: 3.6cqw 5cqw 3cqw;
+    background: var(--tape);
+    color: var(--tape-ink);
+    transform: rotate(-6deg);
+    clip-path: polygon(0 5%, 4% 0, 37% 3%, 71% 0, 100% 4%, 98.5% 34%, 100% 66%, 98% 100%, 63% 96.5%, 29% 100%, 1.5% 97%, 0 68%, 1.6% 37%);
+    opacity: 0;
+    pointer-events: none;
 }
-.next {
-    flex: none;
-    align-items: flex-end;
-    text-align: right;
+.sticker.on {
+    opacity: 1;
 }
-.amount {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+.sticker.legendary {
+    background: var(--legend);
+    color: var(--legend-ink);
 }
-.gum-icon {
-    width: 30px;
-    height: 30px;
-    flex: none;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--line-2);
+.sticker strong {
+    font: 900 15.5cqw/0.78 var(--display);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
 }
-.price-value {
-    font: 600 34px/1 var(--display);
-    letter-spacing: -0.03em;
-    white-space: nowrap;
+.sticker span {
+    font: 800 4.4cqw/1 var(--display);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
-.unit {
-    align-self: flex-end;
-    margin-bottom: 3px;
-    font: 600 14px/1 var(--display);
-    color: var(--fg-3);
+.sticker.slap {
+    animation: slap 0.42s cubic-bezier(0.3, 1.5, 0.55, 1) both;
 }
-.next-value {
-    font: 600 24px/1 var(--display);
-    letter-spacing: -0.02em;
+.art.jolt {
+    animation: jolt 0.34s 0.18s ease-out;
 }
-.facts {
-    margin: 0;
-    border-top: 1px solid var(--line);
-}
-.facts div {
+
+.caption {
     display: flex;
     align-items: baseline;
+    gap: 10px;
+    min-height: 36px;
+    padding: 11px var(--pad) 0;
+    font: 500 13px/1.3 var(--text);
+    color: var(--ink-2);
+}
+.cap-num {
+    font: 800 16px/1 var(--display);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.caption.legendary .cap-rare {
+    font-weight: 700;
+    color: var(--legend-text);
+}
+.cap-owner {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 500 12px/1.3 var(--mono);
+    letter-spacing: -0.01em;
+}
+.art.shuffle + .caption .cap-owner {
+    font: 500 13px/1.3 var(--text);
+    letter-spacing: 0;
+}
+.cap-go {
+    align-self: center;
+    font-size: 13px;
+    color: var(--ink);
+}
+.caption.blank .cap-go,
+.art.linkless + .caption .cap-go,
+.art.shuffle + .caption .cap-go {
+    visibility: hidden;
+}
+
+/* ---------- the mint ---------- */
+.buy {
+    container-type: inline-size;
+    padding-top: 30px;
+}
+/* two columns — the next number, the price; labels on one line, figures on one baseline */
+.lot {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
     justify-content: space-between;
-    gap: 12px;
-    padding: 13px 0;
-    border-bottom: 1px solid var(--line);
+    align-items: baseline;
+    column-gap: 16px;
 }
-.facts dt {
-    font-size: 14px;
-    color: var(--fg-2);
+.lot-num,
+.lot-price {
+    display: contents;
 }
-.facts dd {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+.label {
+    display: block;
+    margin-bottom: 10px;
+    font: 600 13px/1.2 var(--text);
+    color: var(--ink-2);
+}
+.lot-price .label,
+.price-line {
+    justify-self: end;
     text-align: right;
-    transition: color 0.3s;
 }
-.facts dd.low {
-    color: var(--warn);
+.next-value {
+    margin-left: -0.03em;
+    font: 900 min(31cqw, 168px) / 0.74 var(--display);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
 }
+.next-value.unknown {
+    color: var(--ink-3);
+}
+.price-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25em;
+    font-size: min(12cqw, 64px);
+    white-space: nowrap;
+}
+.price-value {
+    font: 900 1em/0.74 var(--display);
+    letter-spacing: -0.01em;
+}
+.unit {
+    font: 800 0.42em/1 var(--display);
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+}
+
 .actions {
     display: flex;
-    gap: 10px;
+    gap: 8px;
+    margin-top: 22px;
+}
+.mint-btn,
+.ghost-btn,
+.dock-btn,
+.cta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font: 800 21px/1 var(--display);
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
 }
 .mint-btn {
     position: relative;
     flex: 1;
     min-width: 0;
-    height: 58px;
-    padding: 0 22px;
-    border: 0;
-    border-radius: 999px;
+    height: 64px;
+    padding: 0 20px;
     overflow: hidden;
-    isolation: isolate;
-    background: var(--cta);
-    color: var(--cta-fg);
-    font: 600 16px/1.15 var(--ui);
-    letter-spacing: -0.01em;
-    cursor: pointer;
-    user-select: none;
-    box-shadow: 0 16px 36px -18px var(--cta-shadow);
-    transition: transform 0.18s var(--ease), background-color 0.3s, color 0.3s, box-shadow 0.3s;
+    background: var(--ink);
+    color: var(--paper);
+    transition:
+        background-color 0.2s,
+        color 0.2s;
 }
-.btn-label {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    text-align: center;
+/* a long state (confirm in the wallet…) takes a second line rather than an ellipsis */
+.btn-label,
+.dock-label {
+    display: -webkit-box;
+    flex: 1;
+    min-width: 0;
+    padding-top: 1px;
+    overflow: hidden;
+    line-height: 0.98;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
-.mint-btn:not(:disabled):active {
-    transform: scale(0.985);
+.mint-btn .icon,
+.dock-btn .icon,
+.cta svg {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+    flex: none;
+    transition: transform 0.25s var(--ease);
 }
-.mint-btn.ready::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 30%, var(--sheen) 50%, transparent 70%);
-    transform: translateX(-100%);
-    animation: sheen 3.8s ease-in-out 1.2s infinite;
+.mint-btn.ready,
+.dock-btn.ready,
+.cta {
+    background: var(--tape);
+    color: var(--tape-ink);
 }
 .mint-btn:disabled {
-    cursor: default;
-    background: var(--fill-2);
-    color: var(--fg-2);
-    box-shadow: none;
+    background: transparent;
+    color: var(--ink-3);
+    box-shadow: inset 0 0 0 1.5px var(--line);
 }
-.mint-btn.busy {
-    color: var(--fg);
-}
-.mint-btn.busy .btn-label::before {
-    content: '';
-    width: 14px;
-    height: 14px;
-    flex: none;
-    border-radius: 50%;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    animation: spin 0.8s linear infinite;
-}
-.mint-btn.busy::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 25%, var(--fill-2) 50%, transparent 75%);
-    background-size: 220% 100%;
-    animation: shimmer 1.5s linear infinite;
+.mint-btn:disabled .icon {
+    display: none;
 }
 .mint-btn.retry {
     background: transparent;
-    color: var(--fg);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* busy: a spinning halo and stripes moving under the label */
+.mint-btn.busy,
+.mint-btn.busy:disabled,
+.dock-btn.busy {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+}
+.mint-btn.busy::before,
+.dock-btn.busy::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(-45deg, transparent 0 10px, color-mix(in srgb, var(--paper) 12%, transparent) 10px 20px);
+    background-size: 28.28px 28.28px;
+    animation: stripes 0.9s linear infinite;
+}
+.halo {
+    display: none;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border: 2px solid currentColor;
+    border-left-color: transparent;
+    border-radius: 50%;
+    transform: rotateX(66deg);
+    animation: halo 0.9s linear infinite;
+}
+.mint-btn.busy .halo {
+    display: block;
+}
+.mint-btn:not(:disabled):active,
+.ghost-btn:active,
+.dock-btn:not(:disabled):active,
+.cta:active {
+    transform: translateY(1px);
 }
 .ghost-btn {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 58px;
-    padding: 0 22px;
-    border: 1px solid var(--line-2);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--fg);
-    font: 600 15px/1 var(--ui);
-    cursor: pointer;
-    transition: background-color 0.2s, transform 0.18s var(--ease);
+    height: 64px;
+    padding: 0 18px;
+    box-shadow: inset 0 0 0 2px var(--ink);
 }
-.ghost-btn:active {
-    transform: scale(0.97);
+.ghost-btn .icon {
+    font-size: 17px;
 }
+
 .status {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    font-size: 14px;
-    line-height: 1.45;
-    font-weight: 500;
-    color: var(--fg-2);
+    margin-top: 12px;
+    font: 500 14px/1.4 var(--text);
 }
 .status:empty {
     display: none;
 }
-.status::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    margin-top: 6px;
-    flex: none;
-    border-radius: 50%;
-    background: currentColor;
-}
 .status.ok {
+    font-weight: 700;
     color: var(--ok);
 }
 .status.warn {
@@ -752,95 +591,46 @@ button.wallet-chip {
 .status.err {
     color: var(--err);
 }
-.hint {
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--fg-3);
-    text-wrap: pretty;
-}
 
-/* ---------- description, rarity ---------- */
-.about {
+.facts {
+    margin-top: 20px;
+}
+.facts div {
     display: flex;
-    flex-direction: column;
-    gap: 32px;
-    padding-top: 30px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
     border-top: 1px solid var(--line);
-}
-.about-text {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-.about-p {
-    font-size: 16px;
-    line-height: 1.6;
-    color: var(--fg-2);
-    text-wrap: pretty;
-}
-.buy-for {
     font-size: 14px;
-    font-weight: 600;
 }
-.rarity {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+.facts div:last-child {
+    border-bottom: 1px solid var(--line);
 }
-.rare {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+.facts dt {
+    color: var(--ink-2);
 }
-.rare-pic {
-    position: relative;
-    width: 48px;
-    height: 48px;
-    flex: none;
-    overflow: hidden;
-    isolation: isolate;
-    border-radius: 14px;
-    background: var(--fill-2);
+.facts dd {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
-.rare-pic img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0;
-    transition: opacity 0.5s ease;
+.facts dd.low {
+    color: var(--warn);
 }
-.rare-pic.loaded img {
-    opacity: 1;
-}
-.rare.legendary .rare-pic {
-    background: var(--legend);
-    box-shadow: 0 0 0 2px var(--legend), 0 0 22px -4px var(--legend-glow);
-}
-.rare-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-.rare-text strong {
-    font-size: 15px;
-    font-weight: 600;
-}
-.rare.legendary strong {
-    color: var(--legend-text);
-}
-.rare-text span {
-    font-size: 13.5px;
-    color: var(--fg-2);
+.hint {
+    margin-top: 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-3);
 }
 
-/* ---------- latest mints ---------- */
-.history {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding-top: 30px;
-    border-top: 1px solid var(--line);
+/* ---------- sections ---------- */
+.about,
+.history,
+.foot {
+    margin-top: 64px;
+    padding-top: 12px;
+    border-top: 2px solid var(--ink);
 }
 .sec-head {
     display: flex;
@@ -848,336 +638,306 @@ button.wallet-chip {
     justify-content: space-between;
     gap: 12px;
 }
+.sec-title {
+    font: 900 46px/0.78 var(--display);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+}
 .count {
-    font-size: 12.5px;
-    color: var(--fg-3);
-    font-variant-numeric: tabular-nums;
+    font: 800 16px/1 var(--display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    white-space: nowrap;
 }
-.grid {
+
+.about-p {
+    max-width: 32em;
+    margin-top: 20px;
+    font: 400 19px/1.42 var(--text);
+    text-wrap: pretty;
+}
+.rarity {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 10px;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 28px;
 }
-.tile {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-.tile-pic {
+.rare-pic {
     position: relative;
     display: block;
     aspect-ratio: 1;
     overflow: hidden;
-    isolation: isolate;
-    border-radius: 16px;
-    background: var(--fill-2);
-    transition: transform 0.35s var(--ease);
 }
-.tile-pic img {
+.rare-pic img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     opacity: 0;
-    transform: scale(1.04);
-    transition: opacity 0.5s ease, transform 0.6s var(--ease);
+    transition: opacity 0.4s;
+}
+.rare-pic.loaded img {
+    opacity: 1;
+}
+.rare.legendary .rare-pic::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 4px var(--legend);
+}
+.rare figcaption {
+    display: grid;
+    gap: 3px;
+    margin-top: 9px;
+}
+.rare strong {
+    font: 800 20px/1 var(--display);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+.rare.legendary strong {
+    color: var(--legend-text);
+}
+.rare figcaption span {
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--ink-2);
+}
+
+/* the latest mints: a contact sheet, edge to edge, frame numbers in the corner */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    margin: 18px calc(var(--pad) * -1) 0;
+}
+.tile {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--paper-2);
+}
+.tile-pic,
+.tile-pic img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.tile-pic img {
+    opacity: 0;
+    transition:
+        opacity 0.35s,
+        transform 0.6s var(--ease);
 }
 .tile-pic.loaded img {
     opacity: 1;
-    transform: none;
 }
-.tile:active .tile-pic {
-    transform: scale(0.97);
+.tile:focus-visible {
+    outline-offset: -4px;
 }
-.tile.legendary .tile-pic {
-    box-shadow: 0 0 0 2px var(--legend), 0 0 24px -6px var(--legend-glow);
-}
-.tile-meta {
-    display: flex;
+.tag {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 2;
+    display: inline-flex;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-    min-width: 0;
-    padding: 0 2px;
+    gap: 5px;
+    padding: 5px 7px 4px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 800 14px/1 var(--display);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
-.tile-meta strong {
-    flex: none;
-    font: 600 12.5px/1.2 var(--display);
-    letter-spacing: -0.01em;
+.tag em {
+    font-style: normal;
 }
-.tile.legendary .tile-meta strong {
-    color: var(--legend-text);
+.tile.mine .tag {
+    background: var(--tape);
+    color: var(--tape-ink);
 }
-.tile-meta .who {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: 11px/1.2 var(--mono);
-    color: var(--fg-3);
+.tile.legendary .tag {
+    background: var(--legend);
+    color: var(--legend-ink);
 }
-.tile-meta .you {
-    padding: 3px 7px;
-    border-radius: 999px;
-    background: var(--fill-2);
-    font: 600 10.5px/1.1 var(--ui);
-    letter-spacing: 0.03em;
-    color: var(--fg);
-}
-.tile.skeleton {
+.tile.legendary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-shadow: inset 0 0 0 4px var(--legend);
     pointer-events: none;
 }
-.tile.skeleton::before,
-.tile.skeleton::after {
-    content: '';
-    border-radius: 16px;
-}
-.tile.skeleton::before {
-    aspect-ratio: 1;
-}
-.tile.skeleton::after {
-    width: 55%;
-    height: 12px;
-    border-radius: 6px;
-}
-.art.waiting::before,
-.tile.skeleton::before,
-.tile.skeleton::after {
-    background: linear-gradient(100deg, var(--fill) 30%, var(--fill-2) 50%, var(--fill) 70%);
-    background-size: 220% 100%;
-    animation: shimmer 1.5s linear infinite;
-}
-.empty {
+.grid .empty {
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    padding: 20px 0;
-    font-size: 14px;
-    color: var(--fg-3);
+    align-items: baseline;
+    gap: 6px 14px;
+    padding: 6px var(--pad) 0;
+    color: var(--ink-2);
 }
 .link-btn {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--fg);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
+    padding-bottom: 2px;
+    border-bottom: 2px solid currentColor;
+    font: 800 17px/1 var(--display);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ink);
 }
 
-/* ---------- links: a list on phones, a row of pills on wide screens ---------- */
+/* ---------- links ---------- */
 .foot {
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--line);
+    padding-top: 0;
 }
-.foot-link {
+.links {
+    display: grid;
+}
+.link {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    min-height: 50px;
-    padding: 0 2px;
-    border: 0;
+    gap: 14px;
+    min-height: 60px;
+    padding: 4px 0;
     border-bottom: 1px solid var(--line);
-    background: transparent;
-    color: var(--fg-2);
-    font: 500 14px/1.2 var(--ui);
+    font: 800 26px/1 var(--display);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
     text-align: left;
-    cursor: pointer;
-    transition: color 0.2s, border-color 0.2s, background-color 0.2s;
 }
-.foot-link .icon {
-    width: 12px;
-    height: 12px;
-    opacity: 0.6;
+.link span {
+    min-width: 0;
+    padding-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.link .icon {
+    font-size: 18px;
+    transition: transform 0.25s var(--ease);
 }
 
-/* ---------- the floating mint bar ---------- */
+/* ---------- the mint bar along the bottom (phones) ---------- */
 .dock {
     position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    z-index: 20;
-    max-width: 460px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 7px 7px 14px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--bg-elev);
-    background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
-    -webkit-backdrop-filter: blur(22px) saturate(1.5);
-    backdrop-filter: blur(22px) saturate(1.5);
-    box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    transform: translateY(calc(100% + 28px));
-    transition: transform 0.5s var(--ease), opacity 0.3s ease;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    transform: translateY(105%);
+    transition: transform 0.35s var(--ease);
 }
 .dock.show {
-    opacity: 1;
     transform: none;
 }
-.dock-price {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.dock-price .gum-icon {
-    width: 26px;
-    height: 26px;
-}
-.dock-price strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: 600 15px/1 var(--display);
-    letter-spacing: -0.02em;
-}
 .dock-btn {
-    flex: none;
-    max-width: 64%;
-    height: 46px;
-    padding: 0 22px;
-    border: 0;
-    border-radius: 999px;
+    position: relative;
+    width: 100%;
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding: 0 var(--pad) env(safe-area-inset-bottom);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: var(--cta);
-    color: var(--cta-fg);
-    font: 600 15px/1 var(--ui);
-    cursor: pointer;
-    transition: transform 0.15s var(--ease);
-}
-.dock-btn:not(:disabled):active {
-    transform: scale(0.97);
+    background: var(--ink);
+    color: var(--paper);
 }
 .dock-btn:disabled {
-    cursor: default;
-    background: var(--fill-2);
-    color: var(--fg-2);
+    background: var(--paper-2);
+    color: var(--ink-3);
+}
+.dock-meta {
+    flex: none;
+    font: 700 15px/1 var(--display);
+    letter-spacing: 0.04em;
+    opacity: 0.72;
+}
+.dock-meta:empty {
+    display: none;
 }
 
 /* ---------- outside tin.bar ---------- */
 .stub {
-    min-height: calc(100vh - 140px);
-    min-height: calc(100dvh - 140px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    text-align: center;
-}
-.stub-pic {
-    position: relative;
-    isolation: isolate;
-    width: 116px;
-    height: 116px;
-    margin-bottom: 22px;
+    padding-top: 26px;
 }
 .stub-logo {
-    width: 100%;
-    height: 100%;
-    border-radius: 30px;
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-art);
-}
-.stub-glow {
-    position: absolute;
-    inset: -40%;
-    z-index: -1;
-    width: 180%;
-    height: 180%;
-    filter: blur(44px) saturate(1.6);
-    opacity: var(--halo);
-}
-.stub-title {
-    font: 700 26px/1.1 var(--display);
-    letter-spacing: -0.01em;
+    width: calc(100% + 2 * var(--pad));
+    max-width: none;
+    margin: 0 calc(var(--pad) * -1);
+    aspect-ratio: 1;
 }
 .stub-text {
-    max-width: 330px;
-    font-size: 15px;
-    line-height: 1.55;
-    color: var(--fg-2);
-    text-wrap: pretty;
+    margin-top: 18px;
+    font-size: 16px;
+    color: var(--ink-2);
 }
 .cta {
-    display: inline-flex;
-    align-items: center;
-    height: 54px;
-    margin-top: 12px;
-    padding: 0 28px;
-    border-radius: 999px;
-    background: var(--cta);
-    color: var(--cta-fg);
-    font: 600 16px/1 var(--ui);
+    justify-content: space-between;
+    height: 64px;
+    margin-top: 18px;
+    padding: 0 20px;
     text-decoration: none;
-    box-shadow: 0 16px 36px -18px var(--cta-shadow);
-    transition: transform 0.18s var(--ease);
-}
-.cta:active {
-    transform: scale(0.98);
 }
 
-/* ---------- hover (mouse only: no sticky hover on touch) ---------- */
+/* ---------- hover (mouse only) ---------- */
 @media (hover: hover) {
-    button.wallet-chip:hover,
-    .ghost-btn:hover {
-        background: var(--fill-2);
-        border-color: var(--line-2);
-        color: var(--fg);
+    .mint-btn:not(:disabled):hover .icon,
+    .dock-btn:not(:disabled):hover .icon,
+    .cta:hover svg {
+        transform: translateX(4px);
     }
-    .foot-link:hover {
-        color: var(--fg);
+    .mint-btn.ready:hover,
+    .cta:hover {
+        background: var(--ink);
+        color: var(--paper);
     }
-    .mint-btn:not(:disabled):hover {
-        transform: translateY(-1px);
-        box-shadow: 0 20px 40px -16px var(--cta-shadow);
+    .ghost-btn:hover,
+    .mint-btn.retry:hover {
+        background: var(--ink);
+        color: var(--paper);
     }
     .tile:hover .tile-pic img {
-        transform: scale(1.06);
+        transform: scale(1.05);
     }
-    .cta:hover {
-        transform: translateY(-1px);
+    .link:hover .icon {
+        transform: translate(3px, -3px);
+    }
+    .link:hover span,
+    .link-btn:hover,
+    .wallet-in:hover {
+        color: var(--ink-2);
     }
 }
 
 /* ---------- sizes ---------- */
 @media (max-width: 959px) {
-    /* the halo and the sparks reach past the screen edges: clip them (main is the screen's width
-       here), or phones zoom the whole page out */
+    /* the full-bleed pictures and the jolt reach the screen edges: clip here, or phones zoom out */
     main {
         overflow-x: hidden;
         overflow-x: clip;
     }
 }
 @media (max-width: 374px) {
-    main {
-        padding-inline: 14px;
+    :root {
+        --pad: 16px;
     }
-    .price-value {
-        font-size: 30px;
+    .mint-btn,
+    .ghost-btn,
+    .dock-btn,
+    .cta {
+        font-size: 19px;
     }
-    .next-value {
-        font-size: 21px;
+    .mint-btn,
+    .ghost-btn {
+        height: 58px;
+    }
+    .sec-title {
+        font-size: 40px;
+    }
+    .link {
+        font-size: 23px;
     }
 }
 @media (min-width: 560px) {
@@ -1185,208 +945,197 @@ button.wallet-chip {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
-/* wide: the portrait on the left, the panel on the right, the rest below in full width */
 @media (min-width: 960px) {
+    :root {
+        --pad: 40px;
+    }
     main {
-        max-width: 1240px;
-        padding: 28px 48px 120px;
         display: grid;
-        grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
-        column-gap: clamp(48px, 6vw, 104px);
-        row-gap: 64px;
-        align-items: center;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: 32px;
+        align-items: start;
+        max-width: 1400px;
+        padding-bottom: 128px; /* room for the corner bar under the last link */
     }
     .top,
+    .masthead,
+    .history,
+    .foot,
     .stub {
         grid-column: 1 / -1;
     }
+    .top {
+        height: 76px;
+    }
+    .logo {
+        width: 38px;
+        height: 38px;
+    }
+    .dateline {
+        margin-top: 20px;
+        padding: 11px 0 0;
+        font-size: 14px;
+    }
+    /* the spread has its own grid (the page's columns): the art stays in view while the column next
+       to it scrolls by, and leaves with the spread */
+    .spread {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: 32px;
+        align-items: start;
+    }
     .stage {
-        grid-column: 1;
-        justify-self: center;
-        width: min(100%, calc(100vh - 170px), 680px);
+        position: sticky;
+        top: 24px;
+        grid-column: 1 / span 7;
+        grid-row: 1 / span 2;
+        margin: 26px 0 0;
+    }
+    .caption {
+        padding: 12px 0 0;
     }
     .buy {
-        grid-column: 2;
-        gap: 22px;
-        max-width: 460px;
-    }
-    .about,
-    .history,
-    .foot {
-        grid-column: 1 / -1;
-        margin-top: 0;
-    }
-    main {
-        padding-bottom: 96px;
-    }
-    .foot {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 8px;
+        grid-column: 8 / -1;
+        grid-row: 1;
         padding-top: 26px;
     }
-    .foot-link {
-        width: auto;
-        min-height: 34px;
-        gap: 6px;
-        padding: 0 13px;
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        font-size: 13px;
-    }
-    .hero {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        margin-bottom: 10px;
-    }
-    .display {
-        font: 700 clamp(42px, 4.2vw, 62px)/0.98 var(--display);
-        letter-spacing: -0.035em;
-    }
-    .lead {
-        font-size: 18px;
-        line-height: 1.4;
-        color: var(--fg-2);
-    }
-    .price-value {
-        font-size: 40px;
-    }
-    .next-value {
-        font-size: 26px;
-    }
-    .art {
-        border-radius: 32px;
-    }
-    .halo {
-        inset: -7% -7% -11%;
-    }
     .about {
-        display: grid;
-        grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
-        column-gap: clamp(48px, 6vw, 104px);
+        grid-column: 8 / -1;
+        grid-row: 2;
+        margin-top: 56px;
     }
     .about-p {
-        font-size: 17px;
-        max-width: 62ch;
+        font-size: 18px;
+    }
+    .history,
+    .foot {
+        margin-top: 88px;
     }
     .grid {
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 26px 16px;
+        margin: 20px 0 0;
+    }
+    .grid .empty {
+        padding: 6px 0 0;
+    }
+    .sec-title {
+        font-size: 56px;
+    }
+    .links {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 32px;
+    }
+    .link {
+        font-size: 30px;
+        min-height: 68px;
+    }
+    /* a corner box instead of a bar */
+    .dock {
+        left: auto;
+        right: 28px;
+        bottom: 28px;
+        width: 400px;
+        transform: translateY(calc(100% + 40px));
+    }
+    .dock-btn {
+        height: 64px;
+        padding: 0 20px;
+    }
+    .stub {
+        width: 100%; /* a size container does not take its width from what is inside */
+        max-width: min(520px, 100vh - 370px); /* the way in stays on the first screen */
+        margin: 0 auto;
+        padding-top: 48px;
+    }
+    .stub-logo {
+        width: 100%;
+        margin: 26px 0 0;
     }
 }
-@media (min-width: 1360px) {
+@media (min-width: 1280px) {
     .grid {
         grid-template-columns: repeat(8, minmax(0, 1fr));
     }
 }
-@media (min-width: 1600px) {
-    main {
-        max-width: 1400px;
-        grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr);
-    }
-    .stage {
-        width: min(100%, calc(100vh - 170px), 760px);
-    }
-}
 
 /* ---------- motion ---------- */
+@keyframes fade {
+    from {
+        opacity: 0;
+    }
+}
 @keyframes rise {
     from {
-        opacity: 0;
-        transform: translateY(16px);
+        transform: translateY(105%);
     }
 }
-@keyframes fill {
+@keyframes print {
+    from {
+        clip-path: inset(0 0 100% 0);
+    }
     to {
-        transform: scaleX(1);
+        clip-path: inset(0 0 0 0);
     }
 }
-@keyframes ping {
+@keyframes scan {
     0% {
-        transform: scale(1);
-        opacity: 0.7;
+        transform: translateY(0);
+        opacity: 1;
+    }
+    94% {
+        opacity: 1;
     }
     100% {
-        transform: scale(3.4);
+        transform: translateY(100cqw);
         opacity: 0;
     }
 }
-@keyframes breathe {
-    50% {
-        transform: scale(1.07);
-        opacity: 0.75;
-    }
-}
-@keyframes pop {
+@keyframes slap {
     from {
-        transform: scale(0.94);
-    }
-}
-@keyframes unblur {
-    from {
-        filter: blur(18px) saturate(1.4) brightness(1.3);
-        transform: scale(1.14);
-    }
-}
-@keyframes flash {
-    from {
-        opacity: 0.9;
-    }
-    to {
+        transform: rotate(-17deg) scale(1.9);
         opacity: 0;
     }
-}
-@keyframes legend {
     40% {
-        box-shadow: 0 0 0 3px var(--legend), 0 0 130px 14px var(--legend-glow), var(--shadow-art);
-    }
-}
-@keyframes spark {
-    0% {
-        opacity: 1;
-        transform: translate(0, 0) scale(var(--s, 1));
-    }
-    70% {
         opacity: 1;
     }
-    100% {
-        opacity: 0;
-        transform: translate(var(--dx), var(--dy)) scale(0);
-    }
-}
-@keyframes sheen {
-    0% {
-        transform: translateX(-100%);
-    }
-    45%,
-    100% {
-        transform: translateX(100%);
-    }
-}
-@keyframes spin {
     to {
-        transform: rotate(360deg);
+        transform: rotate(-6deg) scale(1);
+        opacity: 1;
     }
 }
-@keyframes shimmer {
-    from {
-        background-position: 120% 0;
+@keyframes jolt {
+    0%,
+    100% {
+        transform: none;
     }
+    25% {
+        transform: translate(5px, -3px) rotate(0.4deg);
+    }
+    50% {
+        transform: translate(-4px, 3px) rotate(-0.3deg);
+    }
+    75% {
+        transform: translate(2px, -1px);
+    }
+}
+@keyframes stripes {
     to {
-        background-position: -120% 0;
+        background-position: 28.28px 0;
+    }
+}
+@keyframes halo {
+    to {
+        transform: rotateX(66deg) rotateZ(360deg);
     }
 }
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-        animation-duration: 0.01ms !important;
+        animation-duration: 1ms !important;
+        animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
-    .slide,
-    .slide.on {
-        transform: none;
+        transition-duration: 1ms !important;
     }
 }

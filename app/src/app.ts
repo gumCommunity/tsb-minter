@@ -1,6 +1,6 @@
-// Ton Street Boys mint: the portrait (the latest TSB NFTs over a halo of their own colors), the mint
-// panel (GUM price, balance, fee), the description with rarity and the latest mints. Runs inside
-// tin.bar (or the fake one in development).
+// Ton Street Boys mint, set as a street issue: the name across the page, the latest TSB NFTs one after
+// another, the next number with the price and the mint button, the club's text with rarity, a contact
+// sheet of the latest mints. Runs inside tin.bar (or the fake one in development).
 //
 // Data: the minter state and NFT ownership — get-methods through tin.bar (s.ton), updated by s.ton.watch;
 // NFT pictures and attributes — the tin.bar NFT index (s.nft), the CDN metadata while the index is
@@ -24,9 +24,11 @@ import {
     type MinterState,
 } from './tsb';
 
-const SLIDE_MS = 3400;
-/** While the mint is on its way the latest NFTs flick by this fast. */
-const SHUFFLE_MS = 160;
+const SLIDE_MS = 3200;
+/** While the mint is on its way the latest NFTs flick by this fast (in black and white). */
+const SHUFFLE_MS = 120;
+/** The new NFT prints over the flicker top to bottom in this time, then the sticker lands. */
+const PRINT_MS = 1100;
 /** Shown until the minter answers: the values of tsb-minter/minter.config.ts. */
 const DEFAULTS = { price: 50_000n * 10n ** 9n, itemTon: 50_000_000n, mintTon: 55_000_000n };
 const HISTORY = 20;
@@ -41,9 +43,10 @@ const $ = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
     if (text !== undefined) el.textContent = text;
     return el;
 };
-/** Fixed markup only (never data): small stroke icons. */
+/** Fixed markup only (never data): arrows — forward (an action) and out (a link). */
 const ICONS = {
-    arrow: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6.2 5H11v4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M14 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+    out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6M8 5.5h10.5V16" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
 };
 const icon = (name: keyof typeof ICONS) => {
     const i = $('span', 'icon');
@@ -57,6 +60,8 @@ const preload = (src: string) => {
     return img.decode().catch(() => undefined);
 };
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+/** A number as the page sets it: three digits at least (#007). */
+const num = (n: bigint) => `#${String(n).padStart(3, '0')}`;
 const gumText = (units: bigint) => fmtUnits(units, GUM_DECIMALS, 2);
 const tonText = (nano: bigint) => fmtUnits(nano, 9, 3);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +82,7 @@ const fromNft = (n: Nft): Item => ({
     image: n.media.large ?? n.media.thumb,
     legendary: isLegendary(n),
 });
-/** A smaller picture where there is one (tiles, the halo). */
+/** A smaller picture where there is one (tiles, rarity). */
 const thumbOf = (it: Item) => it.nft?.media.thumb ?? it.image;
 
 /** Newest first, at most `limit`. */
@@ -102,8 +107,6 @@ export function runApp(s: Session): void {
     let items: Item[] = [];
     let historyLoaded = false;
     let historyFailed = false;
-    /** The tin.bar index answered (otherwise the history comes from the CDN alone). */
-    let indexOk = true;
     /** NFTs in the collection by its own counter (the minter's next number says the same). */
     let collectionTop: bigint | null = null;
     let cover: string | null = null;
@@ -115,69 +118,76 @@ export function runApp(s: Session): void {
     let revealWait = false;
 
     // ---------- layout ----------
-    // header: logo, name + mint status, wallet
+    // the top line: the club's mark, the wallet
     const header = $('header', 'top');
     const logo = $('img', 'logo');
     logo.alt = '';
     logo.src = './logo.jpg';
-    const brand = $('div', 'brand');
-    const liveLine = $('p', 'live');
-    const liveText = $('span');
-    liveLine.append($('i', 'pulse'), liveText);
-    brand.append($('h1', 'wordmark', T.title), liveLine);
     const walletBox = $('div', 'wallet');
-    header.append(logo, brand, walletBox);
+    header.append(logo, walletBox);
 
-    // portrait: two stacked pictures cross-fade; behind them a blurred copy glows in their colors
+    // the masthead: the name across the page; under a rule the tagline and the mint status
+    const masthead = $('div', 'masthead');
+    const mast = $('h1', 'mast');
+    mast.append($('span', '', T.title));
+    const dateline = $('p', 'dateline');
+    const liveLine = $('span', 'live');
+    const liveText = $('span');
+    liveLine.append($('i', 'mark'), liveText);
+    dateline.append($('span', 'tagline', T.tagline), liveLine);
+    masthead.append(mast, dateline);
+
+    // portrait: the latest NFTs one after another (hard cuts between two stacked pictures), a caption under it
     const stage = $('section', 'stage');
-    const halo = $('div', 'halo');
-    halo.setAttribute('aria-hidden', 'true');
-    const glows = [$('img'), $('img')];
-    for (const g of glows) {
-        g.alt = '';
-        halo.append(g);
-    }
     const art = $('button', 'art');
     art.type = 'button';
-    art.style.setProperty('--slide', `${SLIDE_MS}ms`);
     const imgA = $('img', 'slide');
     const imgB = $('img', 'slide');
     for (const i of [imgA, imgB]) i.alt = '';
-    const bars = $('div', 'bars');
-    bars.setAttribute('aria-hidden', 'true');
-    const caption = $('div', 'caption');
-    const capText = $('div', 'cap-text');
-    const capNum = $('strong', 'cap-num');
-    capText.append($('span', 'cap-kicker', T.title), capNum);
-    const capChip = $('span', 'chip');
-    caption.append(capText, capChip);
     const mystery = $('div', 'mystery', '?');
     mystery.setAttribute('aria-hidden', 'true');
-    const openHint = icon('arrow');
-    openHint.classList.add('open-hint');
-    art.append(imgA, imgB, $('div', 'scrim'), bars, caption, mystery, openHint, $('div', 'flash'));
-    const sparks = $('div', 'sparks');
-    sparks.setAttribute('aria-hidden', 'true');
-    stage.append(halo, art, sparks);
+    const scan = $('div', 'scan');
+    scan.setAttribute('aria-hidden', 'true');
+    // after a mint a sticker lands on the new NFT
+    const sticker = $('div', 'sticker');
+    sticker.setAttribute('aria-hidden', 'true');
+    const stickerTitle = $('strong');
+    const stickerNum = $('span');
+    sticker.append(stickerTitle, stickerNum);
+    art.append(imgA, imgB, mystery, scan, sticker);
+    const caption = $('p', 'caption');
+    const capNum = $('strong', 'cap-num');
+    const capRare = $('span', 'cap-rare');
+    const capOwner = $('span', 'cap-owner');
+    const capGo = icon('out');
+    capGo.classList.add('cap-go');
+    caption.append(capNum, capRare, capOwner, capGo);
+    stage.append(art, caption);
 
-    // mint panel
+    // the mint: the next number and the price, the button, then the small print
     const buy = $('section', 'buy');
-    const hero = $('div', 'hero');
-    hero.setAttribute('aria-hidden', 'true'); // the same name as the header, bigger: for wide screens
-    hero.append($('p', 'display', T.title), $('p', 'lead', T.tagline));
-    const priceRow = $('div', 'price-row');
-    const priceBox = $('div', 'price');
-    const gumIcon = $('img', 'gum-icon');
-    gumIcon.alt = '';
-    gumIcon.src = './gum.png';
-    const priceValue = $('strong', 'price-value');
-    const amount = $('div', 'amount');
-    amount.append(gumIcon, priceValue, $('span', 'unit', 'GUM'));
-    priceBox.append($('span', 'label', T.price), amount);
-    const nextBox = $('div', 'next');
+    const lot = $('div', 'lot');
     const nextValue = $('strong', 'next-value');
-    nextBox.append($('span', 'label', T.next), nextValue);
-    priceRow.append(priceBox, nextBox);
+    const lotNum = $('div', 'lot-num');
+    lotNum.append($('span', 'label', T.next), nextValue);
+    const priceValue = $('strong', 'price-value');
+    const priceLine = $('span', 'price-line');
+    priceLine.append(priceValue, $('span', 'unit', 'GUM'));
+    const lotPrice = $('div', 'lot-price');
+    lotPrice.append($('span', 'label', T.price), priceLine);
+    lot.append(lotNum, lotPrice);
+    const actions = $('div', 'actions');
+    const mintBtn = $('button', 'mint-btn');
+    mintBtn.type = 'button';
+    const mintLabel = $('span', 'btn-label');
+    mintBtn.append($('i', 'halo'), mintLabel, icon('arrow'));
+    const openBtn = $('button', 'ghost-btn');
+    openBtn.type = 'button';
+    openBtn.append($('span', '', T.open), icon('out'));
+    openBtn.hidden = true;
+    actions.append(mintBtn, openBtn);
+    const status = $('p', 'status');
+    status.setAttribute('role', 'status');
     const facts = $('dl', 'facts');
     const factBalance = $('dd');
     const factFee = $('dd');
@@ -189,71 +199,57 @@ export function runApp(s: Session): void {
         row.append($('dt', '', k), v);
         facts.append(row);
     }
-    const actions = $('div', 'actions');
-    const mintBtn = $('button', 'mint-btn');
-    mintBtn.type = 'button';
-    const mintLabel = $('span', 'btn-label');
-    mintBtn.append(mintLabel);
-    const openBtn = $('button', 'ghost-btn');
-    openBtn.type = 'button';
-    openBtn.append(T.open, icon('arrow'));
-    openBtn.hidden = true;
-    actions.append(mintBtn, openBtn);
-    const status = $('p', 'status');
-    status.setAttribute('role', 'status');
     const feeHint = $('p', 'hint');
-    buy.append(hero, priceRow, facts, actions, status, feeHint);
+    buy.append(lot, actions, status, facts, feeHint);
 
-    // description and rarity (each rarity shown by a real NFT once there is one)
+    // the club: the text, then the two kinds of NFT, each shown by a real one once there is one
     const about = $('section', 'about');
-    const aboutText = $('div', 'about-text');
-    const aboutBuy = $('p', 'buy-for');
-    aboutText.append($('h2', 'label', T.aboutTitle), $('p', 'about-p', T.about), aboutBuy);
     const rarity = $('div', 'rarity');
     const rareRow = (cls: string, title: string, hint: string) => {
-        const row = $('div', `rare ${cls}`);
+        const fig = $('figure', `rare ${cls}`);
         const pic = $('span', 'rare-pic');
         const img = $('img');
         img.alt = '';
         img.onload = () => pic.classList.add('loaded');
         img.onerror = () => img.removeAttribute('src');
         pic.append(img);
-        const text = $('div', 'rare-text');
-        text.append($('strong', '', title), $('span', '', hint));
-        row.append(pic, text);
-        return { row, img };
+        const cap = $('figcaption');
+        cap.append($('strong', '', title), $('span', '', hint));
+        fig.append(pic, cap);
+        return { fig, img };
     };
     const rareLegendary = rareRow('legendary', T.legendary, T.legendaryHint);
     const rareCommon = rareRow('common', T.common, T.commonHint);
-    rarity.append($('h2', 'label', T.rarityTitle), rareLegendary.row, rareCommon.row);
-    about.append(aboutText, rarity);
+    rarity.append(rareLegendary.fig, rareCommon.fig);
+    about.append($('h2', 'sec-title', T.aboutTitle), $('p', 'about-p', T.about), rarity);
 
-    // history
+    // the latest mints: a contact sheet
     const history = $('section', 'history');
     const histHead = $('div', 'sec-head');
     const histCount = $('span', 'count');
-    histHead.append($('h2', 'label', T.historyTitle), histCount);
+    histHead.append($('h2', 'sec-title', T.historyTitle), histCount);
     const grid = $('div', 'grid');
     history.append(histHead, grid);
 
     // links: the collection's own (from its metadata) and the minter contract
     const foot = $('footer', 'foot');
+    const linksNav = $('nav', 'links');
+    foot.append(linksNav);
 
-    // a floating mint bar while the panel's button is off screen
+    // a mint bar along the bottom while the panel's button is off screen
     const dock = $('div', 'dock');
-    const dockPrice = $('div', 'dock-price');
-    const dockIcon = $('img', 'gum-icon');
-    dockIcon.alt = '';
-    dockIcon.src = './gum.png';
-    const dockValue = $('strong');
-    dockPrice.append(dockIcon, dockValue);
     const dockBtn = $('button', 'dock-btn');
     dockBtn.type = 'button';
-    dock.append(dockPrice, dockBtn);
+    const dockLabel = $('span', 'dock-label');
+    const dockMeta = $('span', 'dock-meta');
+    dockBtn.append(dockLabel, dockMeta, icon('arrow'));
+    dock.append(dockBtn);
 
-    [header, stage, buy, about, history, foot].forEach((el, i) => el.style.setProperty('--i', String(i)));
-    app.append(header, stage, buy, about, history, foot);
-    document.body.append(dock); // outside <main>: its entrance transform must not hold a fixed bar
+    // the spread: the art beside the mint and the club's text (on wide screens; on phones one under another)
+    const spread = $('div', 'spread');
+    spread.append(stage, buy, about);
+    app.append(header, masthead, spread, history, foot);
+    document.body.append(dock); // outside <main>: its entrance must not hold a fixed bar
 
     // ---------- portrait ----------
     let slides: Item[] = [];
@@ -267,60 +263,86 @@ export function runApp(s: Session): void {
     let emptyPic: string | null = null;
     /** What the portrait shows now (a click opens it). */
     let shown: Item | null = null;
-    /** The new NFT whose reveal has played (or `revealing` — is loading its picture to play). */
+    /** The new NFT whose reveal has played (`revealing` — its picture is loading; `landing` — it prints). */
     let revealed: string | null = null;
     let revealing = false;
-    let glowFront = 0;
-    caption.hidden = true;
-    art.classList.add('linkless', 'waiting'); // waiting — no picture on yet: a skeleton
+    let landing = false;
+    art.classList.add('linkless', 'waiting'); // waiting — no picture on yet: a hatched blank
+    setCaption(null);
 
-    function setGlow(src: string | null) {
-        const cur = glows[glowFront];
-        if (!src) return;
-        if (cur.getAttribute('src') === src && cur.classList.contains('on')) return;
-        const back = glows[1 - glowFront];
-        const swap = () => {
-            if (back.getAttribute('src') !== src) return;
-            back.classList.add('on');
-            cur.classList.remove('on');
-            glowFront = 1 - glowFront;
-        };
-        if (back.getAttribute('src') === src) return swap();
-        back.src = src;
-        back.decode().then(swap, () => undefined);
+    /** `mystery` — the mint is on its way: the number is not known yet. */
+    function setCaption(it: Item | null, mystery = false) {
+        caption.classList.toggle('legendary', !!it?.legendary);
+        caption.classList.toggle('blank', !it && !mystery);
+        if (!it) {
+            capNum.textContent = mystery ? 'TSB #???' : '';
+            capRare.textContent = '';
+            capOwner.textContent = mystery ? T.surprise : '';
+            return;
+        }
+        capNum.textContent = `TSB ${num(it.index)}`;
+        capRare.textContent = it.legendary ? T.legendary : T.common;
+        const owner = it.nft?.owner ?? (it === result ? s.wallet : null);
+        capOwner.textContent = owner ? (s.wallet && safeEq(owner, s.wallet) ? T.you : short(owner)) : '';
     }
 
-    /** `quiet` — a shuffle frame: only the picture changes. `then` — after the picture is on. */
-    function showSlide(it: Item | null, src: string | null, o: { quiet?: boolean; then?: () => void } = {}) {
-        const at = slide;
-        // the caption, the green frame and the bar change together with the picture (once it has loaded)
+    /** `slap` — the sticker lands now (after a mint); without — it is just there (or gone: null). */
+    function setSticker(it: Item | null, slap = false) {
+        sticker.classList.toggle('on', !!it);
+        if (!it) {
+            sticker.classList.remove('slap');
+            art.classList.remove('jolt');
+            return;
+        }
+        sticker.classList.toggle('legendary', it.legendary);
+        stickerTitle.textContent = it.legendary ? T.stickerLegend : T.stickerClub;
+        stickerNum.textContent = `TSB ${num(it.index)}`;
+        if (slap && !calm()) {
+            sticker.classList.remove('slap');
+            art.classList.remove('jolt');
+            void sticker.offsetWidth; // restart the animations
+            sticker.classList.add('slap');
+            art.classList.add('jolt');
+        }
+    }
+
+    /**
+     * `quiet` — a flicker frame: only the picture changes. `print` — the picture prints over the one
+     * before, top to bottom. `then` — after the picture is on.
+     */
+    function showSlide(it: Item | null, src: string | null, o: { quiet?: boolean; print?: boolean; then?: () => void } = {}) {
+        // the caption and the green frame change together with the picture (once it has loaded)
         const finish = () => {
             if (o.quiet) return;
             shown = it;
             art.classList.toggle('legendary', !!it?.legendary);
             art.classList.toggle('linkless', !it);
             art.setAttribute('aria-label', it ? `${T.open} TSB #${it.index}` : T.title);
-            caption.hidden = !it;
-            if (it) {
-                capNum.textContent = `#${it.index}`;
-                capChip.textContent = it.legendary ? T.legendary : T.common;
-                capChip.className = `chip ${it.legendary ? 'legendary' : 'common'}`;
-            }
-            setGlow(it ? thumbOf(it) : src);
-            markBars(at);
+            setCaption(it);
             art.classList.toggle('waiting', !front.classList.contains('on'));
             o.then?.();
         };
         if (!src || (front.getAttribute('src') === src && front.classList.contains('on'))) return finish();
         const back = front === imgA ? imgB : imgA;
         const swap = () => {
-            back.classList.add('on');
-            front.classList.remove('on');
+            const old = front;
+            back.classList.remove('print');
+            back.classList.add('on', 'front');
+            old.classList.remove('front');
             front = back;
+            if (o.print && !calm()) {
+                back.classList.add('print');
+                art.classList.add('printing');
+                setTimeout(() => {
+                    if (front === back) old.classList.remove('on');
+                    back.classList.remove('print');
+                    art.classList.remove('printing');
+                }, PRINT_MS);
+            } else old.classList.remove('on');
             finish();
         };
         if (back.getAttribute('src') !== src) back.src = src;
-        // swap only when the picture is decoded: no half-drawn frame during the fade
+        // swap only when the picture is decoded: no half-drawn frame
         back.decode().then(
             () => {
                 if (back.getAttribute('src') === src) swap(); // else another slide took this layer meanwhile
@@ -333,23 +355,8 @@ export function runApp(s: Session): void {
         );
     }
 
-    function buildBars(n: number) {
-        bars.replaceChildren(...Array.from({ length: n }, () => $('span')));
-        bars.hidden = n < 2;
-    }
-    function markBars(at: number) {
-        [...bars.children].forEach((b, i) => {
-            b.classList.toggle('done', i < at);
-            if (i === at) {
-                b.classList.remove('now');
-                void (b as HTMLElement).offsetWidth; // restart the fill
-                b.classList.add('now');
-            } else b.classList.remove('now');
-        });
-    }
-
     function renderPortrait() {
-        // minting: the latest NFTs shuffle until the new one is found and its picture is here
+        // minting: the latest NFTs flicker until the new one is found and its picture is here
         if (phase === 'minting' || (phase === 'done' && revealWait && result && !result.image)) {
             startShuffle();
             return;
@@ -357,7 +364,7 @@ export function runApp(s: Session): void {
         if (result) {
             const it = result;
             if (revealed !== it.address) {
-                // keep shuffling while the new picture loads, then stop and reveal it at once
+                // keep flickering while the new picture loads, then print it over the flicker
                 revealed = it.address;
                 revealing = true;
                 const src = it.image ?? cover ?? LOGO;
@@ -365,24 +372,24 @@ export function runApp(s: Session): void {
                     revealing = false;
                     const cur = result;
                     if (cur?.address !== it.address) return renderPortrait();
-                    stopShuffle();
+                    const print = shuffling;
+                    stopShuffle(print);
                     mode = 'result';
                     stopSlides();
-                    buildBars(0);
-                    showSlide(cur, src, { then: () => playReveal(cur) });
+                    showSlide(cur, src, { print, then: () => playReveal(cur, print) });
                 });
                 return;
             }
-            if (revealing) return; // the reveal is on its way
+            if (revealing || landing) return; // the reveal is on its way
             stopShuffle();
             mode = 'result';
             stopSlides();
-            buildBars(0);
             showSlide(it, it.image ?? cover ?? LOGO);
+            setSticker(it);
             return;
         }
         stopShuffle();
-        art.classList.remove('reveal');
+        setSticker(null);
         const next = items.filter((i) => i.image).slice(0, 8);
         if (next.length) {
             const same = mode === 'slides' && next.length === slides.length && next.every((x, i) => x.address === slides[i].address && x.image === slides[i].image);
@@ -391,7 +398,6 @@ export function runApp(s: Session): void {
             slides = next;
             slide = 0;
             stopSlides();
-            buildBars(slides.length);
             showSlide(slides[0], slides[0].image);
             if (slides.length > 1) {
                 timer = setInterval(() => {
@@ -402,14 +408,13 @@ export function runApp(s: Session): void {
             }
             return;
         }
-        // nothing minted (or the index is down): the collection picture; the skeleton while loading
+        // nothing minted (or the index is down): the collection picture; the hatched blank while loading
         const pic = cover ?? (historyLoaded || historyFailed ? LOGO : null);
         if (mode === 'empty' && emptyPic === pic) return;
         mode = 'empty';
         emptyPic = pic;
         slides = [];
         stopSlides();
-        buildBars(0);
         if (pic) showSlide(null, pic);
     }
     function stopSlides() {
@@ -422,53 +427,39 @@ export function runApp(s: Session): void {
         shuffling = true;
         mode = 'shuffle';
         stopSlides();
+        setSticker(null);
+        setCaption(null, true);
         art.classList.add('shuffle');
         const pool = slides.length ? slides : items.filter((i) => i.image).slice(0, 8);
-        if (pool.length < 2 || calm()) return; // a still, blurred picture is enough
+        if (pool.length < 2 || calm()) return; // a still black-and-white picture is enough
         shuffleTimer = setInterval(() => {
             if (document.hidden) return;
             slide = (slide + 1) % pool.length;
             showSlide(pool[slide], pool[slide].image, { quiet: true });
         }, SHUFFLE_MS);
     }
-    function stopShuffle() {
+    /** `keepLook` — the flicker stops, its black and white stays under the print. */
+    function stopShuffle(keepLook = false) {
         if (!shuffling) return;
         shuffling = false;
         if (shuffleTimer) clearInterval(shuffleTimer);
         shuffleTimer = null;
-        art.classList.remove('shuffle');
+        if (!keepLook) art.classList.remove('shuffle');
     }
 
-    /** The new NFT is on: sharpen, flash, sparks; the status and the button change with it. */
-    function playReveal(it: Item) {
-        revealWait = false;
-        art.classList.remove('reveal');
-        void art.offsetWidth;
-        art.classList.add('reveal');
-        const pic = front; // the picture coming out of the blur (a later swap must not replay it)
-        pic.classList.add('unblur');
-        setTimeout(() => pic.classList.remove('unblur'), 1400);
-        if (!calm()) burst(it.legendary);
-        showStatus(T.yours(String(it.index)), 'ok');
-        renderPanel();
-    }
-
-    function burst(legendary: boolean) {
-        const r = art.clientWidth / 2;
-        const n = 28;
-        const dots: HTMLElement[] = [];
-        for (let i = 0; i < n; i++) {
-            const d = $('i', legendary && i % 2 === 0 ? 'g' : '');
-            const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-            const dist = r * (0.75 + Math.random() * 0.55);
-            d.style.setProperty('--dx', `${Math.cos(a) * dist}px`);
-            d.style.setProperty('--dy', `${Math.sin(a) * dist}px`);
-            d.style.setProperty('--s', (0.5 + Math.random()).toFixed(2));
-            d.style.setProperty('--d', `${Math.round(Math.random() * 140)}ms`);
-            dots.push(d);
-        }
-        sparks.replaceChildren(...dots);
-        setTimeout(() => sparks.replaceChildren(), 2000);
+    /** The new NFT is on (printing): when it is printed the sticker lands, the status and the button change. */
+    function playReveal(it: Item, printed: boolean) {
+        landing = true;
+        const land = () => {
+            landing = false;
+            art.classList.remove('shuffle');
+            revealWait = false;
+            setSticker(it, true);
+            showStatus(T.yours(String(it.index)), 'ok');
+            renderPanel();
+        };
+        if (printed && !calm()) setTimeout(land, PRINT_MS);
+        else land();
     }
 
     art.onclick = () => {
@@ -488,14 +479,15 @@ export function runApp(s: Session): void {
         const m = minter;
         const shownState = m ?? DEFAULTS;
         priceValue.textContent = gumText(shownState.price);
-        dockValue.textContent = `${gumText(shownState.price)} GUM`;
         const have = gum ? BigInt(gum.balance) : 0n;
         factBalance.textContent = !s.wallet ? '—' : gumLoaded ? `${gumText(have)} GUM` : '…';
         factBalance.classList.toggle('low', !!s.wallet && gumLoaded && !!m && have < m.price);
         factFee.textContent = T.feeValue(tonText(costTon(shownState)));
-        nextValue.textContent = m ? `#${m.nextIndex}` : '—';
+        // the next number is the collection's counter (the minter keeps the same), known even without the minter
+        const top = m?.nextIndex ?? collectionTop;
+        nextValue.textContent = top !== null ? num(top) : '#—';
+        nextValue.classList.toggle('unknown', top === null);
         feeHint.textContent = T.feeHint(tonText(shownState.itemTon), tonText(attachTon(shownState)));
-        aboutBuy.textContent = T.buyFor(gumText(shownState.price));
 
         // the mint status under the name
         const live = m ? (m.paused ? 'paused' : 'live') : minterMissing ? 'soon' : '';
@@ -544,7 +536,8 @@ export function runApp(s: Session): void {
         mintBtn.setAttribute('aria-busy', String(kind === 'busy'));
         openBtn.hidden = !(phase === 'done' && result && !revealWait);
 
-        dockBtn.textContent = kind === 'ready' ? T.mintShort : !s.wallet && kind === 'go' ? T.signInShort : label;
+        dockLabel.textContent = kind === 'ready' ? T.mintShort : !s.wallet && kind === 'go' ? T.signInShort : label;
+        dockMeta.textContent = m && (kind === 'ready' || kind === 'go') ? `${num(m.nextIndex)} · ${gumText(m.price)} GUM` : '';
         dockBtn.disabled = !enabled;
         dockBtn.className = `dock-btn ${kind}`;
         dockWanted = enabled || kind === 'busy';
@@ -688,9 +681,12 @@ export function runApp(s: Session): void {
 
     // ---------- history ----------
     function tile(it: Item): HTMLElement {
-        const t = $('button', `tile${it.legendary ? ' legendary' : ''}`);
+        const owner = it.nft?.owner;
+        const mine = !!owner && !!s.wallet && safeEq(owner, s.wallet);
+        const t = $('button', `tile${it.legendary ? ' legendary' : ''}${mine ? ' mine' : ''}`);
         t.type = 'button';
-        t.setAttribute('aria-label', `TSB #${it.index}${it.legendary ? `, ${T.legendary}` : ''}`);
+        t.setAttribute('aria-label', `TSB #${it.index}${it.legendary ? `, ${T.legendary}` : ''}${mine ? `, ${T.you}` : ''}`);
+        if (owner) t.title = owner;
         const pic = $('span', 'tile-pic');
         const img = $('img');
         img.alt = '';
@@ -701,14 +697,10 @@ export function runApp(s: Session): void {
         const src = thumbOf(it);
         if (src) img.src = src;
         pic.append(img);
-        const owner = it.nft?.owner;
-        const mine = !!owner && !!s.wallet && safeEq(owner, s.wallet);
-        const meta = $('span', 'tile-meta');
-        meta.append(
-            $('strong', '', `#${it.index}`),
-            $('span', mine ? 'you' : 'who', owner ? (mine ? T.you : short(owner)) : indexOk ? T.justMinted : ''),
-        );
-        t.append(pic, meta);
+        // the frame number, as on a contact sheet; yours and the legendary ones are marked
+        const tag = $('span', 'tag', num(it.index));
+        if (mine) tag.append($('em', '', T.you));
+        t.append(pic, tag);
         t.onclick = () => void s.openLink(NFT_PAGE(it.address)).catch(showError);
         return t;
     }
@@ -726,7 +718,7 @@ export function runApp(s: Session): void {
                 const box = $('div', 'empty');
                 box.append($('span', '', T.historyError), retry);
                 grid.replaceChildren(box);
-            } else grid.replaceChildren(...Array.from({ length: 6 }, () => $('div', 'tile skeleton')));
+            } else grid.replaceChildren(...Array.from({ length: 9 }, () => $('div', 'tile skeleton')));
             return;
         }
         grid.replaceChildren(...(items.length ? items.map(tile) : [$('p', 'empty', T.historyEmpty)]));
@@ -753,11 +745,11 @@ export function runApp(s: Session): void {
             .slice(0, 4)
             .map((u) => [u.replace(/^https:\/\//i, '').replace(/\/$/, ''), u]);
         list.push([T.contract, `${EXPLORER}/${MINTER_ADDRESS}`]);
-        foot.replaceChildren(
+        linksNav.replaceChildren(
             ...list.map(([label, url]) => {
-                const b = $('button', 'foot-link');
+                const b = $('button', 'link');
                 b.type = 'button';
-                b.append($('span', '', label), icon('arrow'));
+                b.append($('span', '', label), icon('out'));
                 b.onclick = () => void s.openLink(url).catch(showError);
                 return b;
             }),
@@ -813,7 +805,6 @@ export function runApp(s: Session): void {
                     }),
                 );
             }
-            indexOk = !!page;
             items = newest(next);
             historyLoaded = true;
             historyFailed = false;
@@ -830,7 +821,7 @@ export function runApp(s: Session): void {
         }
         renderHistory();
         renderPortrait();
-        renderCount();
+        renderPanel();
     }
 
     async function collectionNext(): Promise<bigint | null> {
@@ -950,12 +941,13 @@ export function runApp(s: Session): void {
 
     function renderWallet() {
         if (s.wallet) {
-            const chip = $('span', 'wallet-chip');
-            chip.title = s.wallet;
-            chip.append($('i', 'dot'), $('span', 'addr', short(s.wallet)));
-            walletBox.replaceChildren(chip);
+            const w = $('span', 'wallet-addr');
+            w.title = s.wallet;
+            w.append($('i', 'mark'), $('span', '', short(s.wallet)));
+            walletBox.replaceChildren(w);
         } else {
-            const b = $('button', 'wallet-chip guest', T.signInShort);
+            const b = $('button', 'wallet-in');
+            b.append($('span', '', T.signInShort), icon('arrow'));
             b.type = 'button';
             b.onclick = () => void s.connect().catch(showError);
             walletBox.replaceChildren(b);
@@ -964,7 +956,7 @@ export function runApp(s: Session): void {
 
     function render() {
         document.documentElement.dataset.theme = s.scheme;
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.scheme === 'dark' ? '#0a0a0b' : '#f4f3ef');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.scheme === 'dark' ? '#100d0c' : '#ece7df');
         renderWallet();
         renderPanel();
         renderPortrait();

@@ -1,6 +1,6 @@
 import './polyfills';
-import '@fontsource-variable/unbounded/wght.css';
-import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
+import '@fontsource-variable/sofia-sans/wght.css';
 import './style.css';
 import { runApp } from './app';
 import { TINBAR_APP_URL, TINBAR_ORIGIN } from './config';
@@ -32,9 +32,8 @@ if (s) {
 
 function fontsReady(): Promise<unknown> {
     const load = Promise.all([
-        document.fonts.load('600 16px "Unbounded Variable"'),
-        document.fonts.load('400 16px "Geist Variable"'),
-        document.fonts.load('600 16px "Geist Variable"'),
+        document.fonts.load('900 16px "Sofia Sans Extra Condensed Variable"'),
+        document.fonts.load('400 16px "Sofia Sans Variable"'),
     ]);
     return Promise.race([load, new Promise((r) => setTimeout(r, 700))]).catch(() => undefined);
 }
@@ -51,16 +50,17 @@ function showOpenInTinbar(): void {
         if (text !== undefined) e.textContent = text;
         return e;
     };
+    // the same masthead as the app; the club's mark, one line, the way in
     const box = el('section', 'stub');
-    const pic = el('div', 'stub-pic');
-    for (const cls of ['stub-glow', 'stub-logo']) {
-        const img = el('img', cls);
-        img.src = './icon.png';
-        img.alt = '';
-        pic.append(img);
-    }
-    const link = el('a', 'cta', T.openInTinbar);
+    const logo = el('img', 'stub-logo');
+    logo.src = './icon.png';
+    logo.alt = '';
+    const title = el('h1', 'mast');
+    title.append(el('span', '', T.title));
+    const link = el('a', 'cta');
     link.href = TINBAR_APP_URL || 'https://tin.bar/apps';
-    box.append(pic, el('h1', 'stub-title', T.title), el('p', 'stub-text', T.onlyInTinbar), link);
+    link.append(el('span', '', T.openInTinbar));
+    link.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M14 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>');
+    box.append(title, el('p', 'dateline', T.tagline), logo, el('p', 'stub-text', T.onlyInTinbar), link);
     document.getElementById('app')!.append(box);
 }
