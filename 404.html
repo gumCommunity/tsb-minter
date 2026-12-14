@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="UTF-8" />
+        <title>tin.bar mini app</title>
+        <script>
+            // GitHub Pages has no server for an app with pages: an unknown path (a shared link like
+            // /miniapp-template/links/a) gets this file. Send it to the app as ?p=/links/a without
+            // a new history entry (location.replace); src/router.ts puts the path back.
+            // How many path segments are the app root: 1 for a project page (<user>.github.io/<repo>/),
+            // 0 for a user page or your own domain at the root.
+            var keep = 1;
+            var parts = location.pathname.split('/');
+            var base = parts.slice(0, 1 + keep).join('/') + '/';
+            var rest = parts.slice(1 + keep).join('/');
+            location.replace(base + '?p=' + encodeURIComponent('/' + rest + location.search) + location.hash);
+        </script>
+    </head>
+    <body></body>
+</html>

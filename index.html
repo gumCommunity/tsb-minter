@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title>Ton Street Boys — mint</title>
+        <meta name="theme-color" content="#141012" />
+        <link rel="icon" href="./icon.png" />
+        <!-- tin.bar takes this icon when the app is added (if no icon is set by hand) -->
+        <link rel="apple-touch-icon" href="./icon.png" />
+        <!-- tin.js must be a classic script from tin.bar: it trusts only the host it was loaded from.
+             Do not bundle or self-host it. The app works inside tin.bar only (elsewhere — "Open in tin.bar"). -->
+        <script src="https://tin.bar/tin/v1.js"></script>
+      <script type="module" crossorigin src="./assets/index-BlXOWMWm.js"></script>
+      <link rel="stylesheet" crossorigin href="./assets/index-mjXDZgnK.css">
+    </head>
+    <body>
+        <!-- spray paint for big words: rough edges, a little mist with specks around them -->
+        <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+            <filter id="spray" x="-6%" y="-25%" width="112%" height="150%" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="grain" />
+                <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="rough" />
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="soft" />
+                <feComponentTransfer in="soft" result="halo"><feFuncA type="linear" slope="0.25" /></feComponentTransfer>
+                <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="mist" />
+                <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="2" result="dots" />
+                <feColorMatrix in="dots" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 10 -6" result="dotsA" />
+                <feComposite in="mist" in2="dotsA" operator="in" result="specks" />
+                <feMerge><feMergeNode in="specks" /><feMergeNode in="halo" /><feMergeNode in="rough" /></feMerge>
+            </filter>
+        </svg>
+        <main id="app"></main>
+    </body>
+</html>
