@@ -1,6 +1,6 @@
-// Ton Street Boys mint, set as a street issue: the name across the page, the latest TSB NFTs one after
-// another, the next number with the price and the mint button, the club's text with rarity, a contact
-// sheet of the latest mints. Runs inside tin.bar (or the fake one in development).
+// Ton Street Boys mint, made as a wall: the club's piece sprayed on a painted patch, the latest TSB NFTs
+// pasted over its edge one over another, a name tag with the next number, a strip of tape to mint, the
+// club's text with rarity, the latest mints as stickers. Runs inside tin.bar (or the fake one in development).
 //
 // Data: the minter state and NFT ownership — get-methods through tin.bar (s.ton), updated by s.ton.watch;
 // NFT pictures and attributes — the tin.bar NFT index (s.nft), the CDN metadata while the index is
@@ -8,6 +8,8 @@
 import { Address } from '@ton/core';
 import { COLLECTION_ADDRESS, EXPLORER, GUM_DECIMALS, GUM_MASTER, METADATA_URL, MINTER_ADDRESS, NFT_PAGE } from './config';
 import { pickLang, type Texts } from './i18n';
+import { makePiece } from './piece';
+import { spray, zigzag, type Spraying } from './spray';
 import type { Jetton, Nft, NftPage } from './tin/api';
 import { WalletError, type Session } from './tin/session';
 import type { TinAccount } from './tin/tin';
@@ -25,17 +27,23 @@ import {
 } from './tsb';
 
 const SLIDE_MS = 3200;
-/** While the mint is on its way the latest NFTs flick by this fast (in black and white). */
-const SHUFFLE_MS = 120;
-/** The new NFT prints over the flicker top to bottom in this time, then the sticker lands. */
-const PRINT_MS = 1100;
+/** While the mint is on its way the latest NFTs are pasted over one another this fast (photocopies). */
+const SHUFFLE_MS = 140;
+/** The new NFT is sprayed over them in this time (then it settles), then the sticker lands. */
+const PRINT_MS = 1300;
 /** Shown until the minter answers: the values of tsb-minter/minter.config.ts. */
 const DEFAULTS = { price: 50_000n * 10n ** 9n, itemTon: 50_000_000n, mintTon: 55_000_000n };
 const HISTORY = 20;
 /** The wallet's own fee for the outgoing message, on top of the attached TON. */
 const WALLET_FEE = 10_000_000n;
-/** The portrait when there is nothing minted to show and tin.bar has no collection picture. */
+/** The new NFT's picture when it is nowhere to be found (the collection's own). */
 const LOGO = './icon.png';
+/** The flyer with no picture: nothing minted to show (or the index is down). */
+const BLANK = 'blank';
+/** The opening: the first flyer goes up this long after the piece starts being sprayed (its letters are on). */
+const OPENING_MS = 1100;
+/** The NFTs are still not here this long after the opening: the flyer with no picture goes up meanwhile. */
+const LATE_MS = 2600;
 
 const $ = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
     const el = document.createElement(tag);
@@ -43,10 +51,10 @@ const $ = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
     if (text !== undefined) el.textContent = text;
     return el;
 };
-/** Fixed markup only (never data): arrows — forward (an action) and out (a link). */
+/** Fixed markup only (never data): arrows drawn by hand with a marker — forward (an action) and out (a link). */
 const ICONS = {
-    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M14 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
-    out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6M8 5.5h10.5V16" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.6c5.6-.9 11.3-1.1 17.4-.4M13.6 5.4c2.9 2.2 5 4.3 7 6.6-2.5 1.9-4.7 3.9-6.6 6.4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 18.9c4-4.4 8.1-8.6 12.6-12.7M8.6 5.6c3.2-.3 6.3-.4 9.5-.2.4 3.3.4 6.6.1 9.9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const icon = (name: keyof typeof ICONS) => {
     const i = $('span', 'icon');
@@ -91,7 +99,8 @@ export const newest = (items: Item[], limit = HISTORY) => [...items].sort((a, b)
 type Phase = 'idle' | 'confirm' | 'minting' | 'slow' | 'done';
 type Kind = '' | 'ready' | 'go' | 'busy' | 'retry';
 
-export function runApp(s: Session): void {
+/** `entered` — the first screen is shown (tin.bar's loader is gone): the piece is sprayed then. */
+export function runApp(s: Session, entered: Promise<unknown>): void {
     const T: Texts = pickLang(s.lang);
     const app = document.getElementById('app')!;
     const collection = Address.parse(COLLECTION_ADDRESS);
@@ -118,43 +127,42 @@ export function runApp(s: Session): void {
     let revealWait = false;
 
     // ---------- layout ----------
-    // the top line: the club's mark, the wallet
+    // the top line: is the mint open; the wallet
     const header = $('header', 'top');
-    const logo = $('img', 'logo');
-    logo.alt = '';
-    logo.src = './logo.jpg';
-    const walletBox = $('div', 'wallet');
-    header.append(logo, walletBox);
-
-    // the masthead: the name across the page; under a rule the tagline and the mint status
-    const masthead = $('div', 'masthead');
-    const mast = $('h1', 'mast');
-    mast.append($('span', '', T.title));
-    const dateline = $('p', 'dateline');
     const liveLine = $('span', 'live');
     const liveText = $('span');
-    liveLine.append($('i', 'mark'), liveText);
-    dateline.append($('span', 'tagline', T.tagline), liveLine);
-    masthead.append(mast, dateline);
+    liveLine.append($('i', 'dot'), liveText);
+    const walletBox = $('div', 'wallet');
+    header.append(liveLine, walletBox);
 
-    // portrait: the latest NFTs one after another (hard cuts between two stacked pictures), a caption under it
-    const stage = $('section', 'stage');
-    const art = $('button', 'art');
-    art.type = 'button';
-    const imgA = $('img', 'slide');
-    const imgB = $('img', 'slide');
-    for (const i of [imgA, imgB]) i.alt = '';
+    // the hero: the club's piece on a painted patch of wall, the latest NFTs pasted over its edge one
+    // over another, a name tag with the next number stuck on them
+    const hero = $('section', 'hero');
+    const title = $('h1', 'sr', T.title);
+    const panel = $('div', 'panel');
+    const piece = makePiece(T.title);
+    panel.append(piece.el);
+    for (let i = 0; i < 3; i++) panel.append($('i', `roll r${i}`)); // the roller's own drips
+    const board = $('button', 'board');
+    board.type = 'button';
+    const stack = $('div', 'stack');
     const mystery = $('div', 'mystery', '?');
     mystery.setAttribute('aria-hidden', 'true');
-    const scan = $('div', 'scan');
-    scan.setAttribute('aria-hidden', 'true');
-    // after a mint a sticker lands on the new NFT
+    const sprayCanvas = $('canvas', 'print');
+    sprayCanvas.setAttribute('aria-hidden', 'true');
+    // after a mint a round sticker lands on the new NFT
     const sticker = $('div', 'sticker');
     sticker.setAttribute('aria-hidden', 'true');
     const stickerTitle = $('strong');
     const stickerNum = $('span');
     sticker.append(stickerTitle, stickerNum);
-    art.append(imgA, imgB, mystery, scan, sticker);
+    board.append(stack, mystery, sprayCanvas, sticker);
+    // the name tag: "hello, my name is TSB #012" — the number the next mint gets
+    const nametag = $('div', 'nametag');
+    const ntHead = $('div', 'nt-head');
+    ntHead.append($('strong', '', T.hello), $('span', '', T.myNameIs));
+    const ntName = $('strong', 'nt-name');
+    nametag.append(ntHead, ntName, $('span', 'nt-foot', T.next));
     const caption = $('p', 'caption');
     const capNum = $('strong', 'cap-num');
     const capRare = $('span', 'cap-rare');
@@ -162,45 +170,44 @@ export function runApp(s: Session): void {
     const capGo = icon('out');
     capGo.classList.add('cap-go');
     caption.append(capNum, capRare, capOwner, capGo);
-    stage.append(art, caption);
+    // the spot on the wall where the flyers go (the tag is stuck beside, not on the button)
+    const spot = $('div', 'spot');
+    const frame = $('div', 'frame');
+    frame.append(board, nametag);
+    spot.append(frame, caption);
+    hero.append(title, panel, spot);
 
-    // the mint: the next number and the price, the button, then the small print
+    // the mint: a strip of tape to press, then the small print
     const buy = $('section', 'buy');
-    const lot = $('div', 'lot');
-    const nextValue = $('strong', 'next-value');
-    const lotNum = $('div', 'lot-num');
-    lotNum.append($('span', 'label', T.next), nextValue);
-    const priceValue = $('strong', 'price-value');
-    const priceLine = $('span', 'price-line');
-    priceLine.append(priceValue, $('span', 'unit', 'GUM'));
-    const lotPrice = $('div', 'lot-price');
-    lotPrice.append($('span', 'label', T.price), priceLine);
-    lot.append(lotNum, lotPrice);
     const actions = $('div', 'actions');
     const mintBtn = $('button', 'mint-btn');
     mintBtn.type = 'button';
     const mintLabel = $('span', 'btn-label');
-    mintBtn.append($('i', 'halo'), mintLabel, icon('arrow'));
+    mintBtn.append(mintLabel, icon('arrow'));
+    const mintWrap = $('div', 'tape-wrap');
+    mintWrap.append(mintBtn);
     const openBtn = $('button', 'ghost-btn');
     openBtn.type = 'button';
     openBtn.append($('span', '', T.open), icon('out'));
     openBtn.hidden = true;
-    actions.append(mintBtn, openBtn);
+    actions.append(mintWrap, openBtn);
     const status = $('p', 'status');
     status.setAttribute('role', 'status');
     const facts = $('dl', 'facts');
+    const factPrice = $('dd');
     const factBalance = $('dd');
     const factFee = $('dd');
     for (const [k, v] of [
+        [T.price, factPrice],
         [T.balance, factBalance],
         [T.fee, factFee],
     ] as const) {
         const row = $('div');
-        row.append($('dt', '', k), v);
+        row.append($('dt', '', k), $('i'), v);
         facts.append(row);
     }
     const feeHint = $('p', 'hint');
-    buy.append(lot, actions, status, facts, feeHint);
+    buy.append(actions, status, facts, feeHint);
 
     // the club: the text, then the two kinds of NFT, each shown by a real one once there is one
     const about = $('section', 'about');
@@ -223,7 +230,7 @@ export function runApp(s: Session): void {
     rarity.append(rareLegendary.fig, rareCommon.fig);
     about.append($('h2', 'sec-title', T.aboutTitle), $('p', 'about-p', T.about), rarity);
 
-    // the latest mints: a contact sheet
+    // the latest mints: stickers slapped on the wall
     const history = $('section', 'history');
     const histHead = $('div', 'sec-head');
     const histCount = $('span', 'count');
@@ -236,7 +243,7 @@ export function runApp(s: Session): void {
     const linksNav = $('nav', 'links');
     foot.append(linksNav);
 
-    // a mint bar along the bottom while the panel's button is off screen
+    // a strip of tape along the bottom while the panel's button is off screen
     const dock = $('div', 'dock');
     const dockBtn = $('button', 'dock-btn');
     dockBtn.type = 'button';
@@ -245,35 +252,52 @@ export function runApp(s: Session): void {
     dockBtn.append(dockLabel, dockMeta, icon('arrow'));
     dock.append(dockBtn);
 
-    // the spread: the art beside the mint and the club's text (on wide screens; on phones one under another)
+    // the spread: the wall beside the mint and the club's text (on wide screens; on phones one under another)
     const spread = $('div', 'spread');
-    spread.append(stage, buy, about);
-    app.append(header, masthead, spread, history, foot);
+    spread.append(hero, buy, about);
+    app.append(header, spread, history, foot);
     document.body.append(dock); // outside <main>: its entrance must not hold a fixed bar
+    void entered.then(() => piece.paint(calm()));
 
-    // ---------- portrait ----------
+    // ---------- portrait: flyers pasted one over another ----------
+    /** Each new flyer lies at its own angle: the ones under it show at the edges. */
+    const ANGLES = [-2.2, 1.7, -0.9, 2.5, -1.7, 0.7];
+    let turn = 0;
     let slides: Item[] = [];
     let slide = 0;
-    let front = imgA;
     let timer: ReturnType<typeof setInterval> | null = null;
     let shuffleTimer: ReturnType<typeof setInterval> | null = null;
     let shuffling = false;
-    /** What the portrait is doing; `emptyPic` — the picture of the empty mode. */
+    /** What the portrait is doing. */
     let mode: '' | 'slides' | 'empty' | 'shuffle' | 'result' = '';
-    let emptyPic: string | null = null;
     /** What the portrait shows now (a click opens it). */
     let shown: Item | null = null;
-    /** The new NFT whose reveal has played (`revealing` — its picture is loading; `landing` — it prints). */
+    /** The new NFT whose reveal has played (`revealing` — its picture is loading; `landing` — it is sprayed on). */
     let revealed: string | null = null;
     let revealing = false;
     let landing = false;
-    art.classList.add('linkless', 'waiting'); // waiting — no picture on yet: a hatched blank
+    /** The latest paste wins: an older one still decoding is dropped. */
+    let ticket = 0;
+    let printing: Spraying | null = null;
+    /** `opened` — the piece is mostly sprayed: flyers may go up; `late` — the NFTs are slow: the blank one may. */
+    let opened = false;
+    let late = false;
+    board.classList.add('linkless');
     setCaption(null);
+    void entered.then(async () => {
+        await sleep(calm() ? 0 : OPENING_MS);
+        opened = true;
+        renderPortrait();
+        await sleep(LATE_MS - OPENING_MS);
+        late = true;
+        renderPortrait();
+    });
 
     /** `mystery` — the mint is on its way: the number is not known yet. */
     function setCaption(it: Item | null, mystery = false) {
         caption.classList.toggle('legendary', !!it?.legendary);
         caption.classList.toggle('blank', !it && !mystery);
+        caption.classList.toggle('guess', mystery);
         if (!it) {
             capNum.textContent = mystery ? 'TSB #???' : '';
             capRare.textContent = '';
@@ -291,7 +315,7 @@ export function runApp(s: Session): void {
         sticker.classList.toggle('on', !!it);
         if (!it) {
             sticker.classList.remove('slap');
-            art.classList.remove('jolt');
+            board.classList.remove('jolt');
             return;
         }
         sticker.classList.toggle('legendary', it.legendary);
@@ -299,58 +323,108 @@ export function runApp(s: Session): void {
         stickerNum.textContent = `TSB ${num(it.index)}`;
         if (slap && !calm()) {
             sticker.classList.remove('slap');
-            art.classList.remove('jolt');
+            board.classList.remove('jolt');
             void sticker.offsetWidth; // restart the animations
             sticker.classList.add('slap');
-            art.classList.add('jolt');
+            board.classList.add('jolt');
         }
     }
 
+    /** A flyer: the picture (BLANK — a sheet with a question mark), two bits of tape (`bare` — none: a flicker frame). */
+    function flyer(src: string, legendary: boolean, bare = false): HTMLElement {
+        const p = $('div', `poster${legendary ? ' legendary' : ''}${bare ? ' bare' : ''}${src === BLANK ? ' blank' : ''}`);
+        p.dataset.src = src;
+        if (src === BLANK) p.append($('span', 'blank-mark', '?'));
+        else {
+            const img = $('img');
+            img.alt = '';
+            img.decoding = 'async';
+            if (!bare) img.fetchPriority = 'high'; // the portrait before the history's pictures
+            img.src = src;
+            p.append(img);
+        }
+        if (!bare) p.append($('i', 'tape t1'), $('i', 'tape t2'));
+        const r = ANGLES[turn++ % ANGLES.length] + (Math.random() - 0.5) * 0.8;
+        p.style.setProperty('--r', `${r.toFixed(2)}deg`);
+        p.style.setProperty('--x', `${((Math.random() - 0.5) * 8).toFixed(1)}px`);
+        p.style.setProperty('--y', `${((Math.random() - 0.5) * 6).toFixed(1)}px`);
+        return p;
+    }
+    /** Pastes it on top; the stack keeps the three latest. */
+    function pasteOn(p: HTMLElement, slap: boolean) {
+        if (slap && !calm()) p.classList.add('slap');
+        stack.append(p);
+        const all = stack.children;
+        while (all.length > 3) all[0].remove();
+    }
+    const topSrc = () => (stack.lastElementChild as HTMLElement | null)?.dataset.src ?? null;
+
     /**
-     * `quiet` — a flicker frame: only the picture changes. `print` — the picture prints over the one
-     * before, top to bottom. `then` — after the picture is on.
+     * `quiet` — a flicker frame: only a new sheet on top. `print` — the picture is sprayed over what is
+     * there, then pasted. `then` — after the picture is on.
      */
     function showSlide(it: Item | null, src: string | null, o: { quiet?: boolean; print?: boolean; then?: () => void } = {}) {
-        // the caption and the green frame change together with the picture (once it has loaded)
+        // the caption and the frame change together with the picture (once it is on)
         const finish = () => {
             if (o.quiet) return;
             shown = it;
-            art.classList.toggle('legendary', !!it?.legendary);
-            art.classList.toggle('linkless', !it);
-            art.setAttribute('aria-label', it ? `${T.open} TSB #${it.index}` : T.title);
+            board.classList.toggle('legendary', !!it?.legendary);
+            board.classList.toggle('linkless', !it);
+            board.setAttribute('aria-label', it ? `${T.open} TSB #${it.index}` : T.title);
             setCaption(it);
-            art.classList.toggle('waiting', !front.classList.contains('on'));
             o.then?.();
         };
-        if (!src || (front.getAttribute('src') === src && front.classList.contains('on'))) return finish();
-        const back = front === imgA ? imgB : imgA;
-        const swap = () => {
-            const old = front;
-            back.classList.remove('print');
-            back.classList.add('on', 'front');
-            old.classList.remove('front');
-            front = back;
-            if (o.print && !calm()) {
-                back.classList.add('print');
-                art.classList.add('printing');
-                setTimeout(() => {
-                    if (front === back) old.classList.remove('on');
-                    back.classList.remove('print');
-                    art.classList.remove('printing');
-                }, PRINT_MS);
-            } else old.classList.remove('on');
-            finish();
-        };
-        if (back.getAttribute('src') !== src) back.src = src;
-        // swap only when the picture is decoded: no half-drawn frame
-        back.decode().then(
+        if (!src || (!o.print && topSrc() === src)) return finish();
+        if (o.quiet) {
+            // a flicker frame goes on whenever it is ready, while the flicker lasts
+            const p = flyer(src, !!it?.legendary, true);
+            void p.querySelector('img')?.decode().then(
+                () => {
+                    if (shuffling) pasteOn(p, false);
+                },
+                () => undefined,
+            );
+            return;
+        }
+        const mine = ++ticket;
+        if (o.print && !calm()) {
+            const pic = new Image();
+            pic.src = src;
+            pic.decode().then(
+                () => {
+                    if (mine !== ticket) return;
+                    // sprayed at the angle of the flyer it becomes: no jump when that is pasted
+                    const p = flyer(src, !!it?.legendary);
+                    for (const k of ['--r', '--x', '--y']) sprayCanvas.style.setProperty(k, p.style.getPropertyValue(k));
+                    board.classList.add('printing');
+                    printing = spray(sprayCanvas, pic, { path: zigzag(5, 0.12), ms: PRINT_MS, settle: 300, density: 1.1 });
+                    void printing.done.then(() => {
+                        printing = null;
+                        if (mine === ticket) {
+                            p.classList.add('taped');
+                            pasteOn(p, false);
+                        }
+                        board.classList.remove('printing');
+                        sprayCanvas.getContext('2d')?.clearRect(0, 0, sprayCanvas.width, sprayCanvas.height);
+                        if (mine === ticket) finish();
+                    });
+                },
+                () => {
+                    if (mine === ticket) finish();
+                },
+            );
+            return;
+        }
+        const p = flyer(src, !!it?.legendary);
+        const img = p.querySelector('img');
+        (img ? img.decode() : Promise.resolve()).then(
             () => {
-                if (back.getAttribute('src') === src) swap(); // else another slide took this layer meanwhile
+                if (mine !== ticket) return;
+                pasteOn(p, true);
+                finish();
             },
             () => {
-                if (back.getAttribute('src') !== src) return;
-                back.removeAttribute('src');
-                finish();
+                if (mine === ticket) finish();
             },
         );
     }
@@ -364,7 +438,7 @@ export function runApp(s: Session): void {
         if (result) {
             const it = result;
             if (revealed !== it.address) {
-                // keep flickering while the new picture loads, then print it over the flicker
+                // keep flickering while the new picture loads, then spray it over the flicker
                 revealed = it.address;
                 revealing = true;
                 const src = it.image ?? cover ?? LOGO;
@@ -376,7 +450,8 @@ export function runApp(s: Session): void {
                     stopShuffle(print);
                     mode = 'result';
                     stopSlides();
-                    showSlide(cur, src, { print, then: () => playReveal(cur, print) });
+                    landing = true;
+                    showSlide(cur, src, { print, then: () => playReveal(cur) });
                 });
                 return;
             }
@@ -390,6 +465,7 @@ export function runApp(s: Session): void {
         }
         stopShuffle();
         setSticker(null);
+        if (!opened) return; // the opening: the wall stays bare while the piece is sprayed
         const next = items.filter((i) => i.image).slice(0, 8);
         if (next.length) {
             const same = mode === 'slides' && next.length === slides.length && next.every((x, i) => x.address === slides[i].address && x.image === slides[i].image);
@@ -408,14 +484,13 @@ export function runApp(s: Session): void {
             }
             return;
         }
-        // nothing minted (or the index is down): the collection picture; the hatched blank while loading
-        const pic = cover ?? (historyLoaded || historyFailed ? LOGO : null);
-        if (mode === 'empty' && emptyPic === pic) return;
+        // nothing to show (nothing minted, the index down, or still loading for long): a sheet with a question mark
+        if (mode === 'empty') return;
+        if (!historyLoaded && !historyFailed && !late) return; // the NFTs are on their way: no stand-in yet
         mode = 'empty';
-        emptyPic = pic;
         slides = [];
         stopSlides();
-        if (pic) showSlide(null, pic);
+        showSlide(null, BLANK);
     }
     function stopSlides() {
         if (timer) clearInterval(timer);
@@ -426,44 +501,41 @@ export function runApp(s: Session): void {
         if (shuffling) return;
         shuffling = true;
         mode = 'shuffle';
+        ticket++; // a slide still on its way stays off
         stopSlides();
         setSticker(null);
         setCaption(null, true);
-        art.classList.add('shuffle');
+        board.classList.add('shuffle');
         const pool = slides.length ? slides : items.filter((i) => i.image).slice(0, 8);
         if (pool.length < 2 || calm()) return; // a still black-and-white picture is enough
         shuffleTimer = setInterval(() => {
             if (document.hidden) return;
             slide = (slide + 1) % pool.length;
-            showSlide(pool[slide], pool[slide].image, { quiet: true });
+            const it = pool[slide];
+            showSlide(it, thumbOf(it), { quiet: true }); // small pictures: they only flash by
         }, SHUFFLE_MS);
     }
-    /** `keepLook` — the flicker stops, its black and white stays under the print. */
+    /** `keepLook` — the flicker stops, its black and white stays under the spray. */
     function stopShuffle(keepLook = false) {
         if (!shuffling) return;
         shuffling = false;
         if (shuffleTimer) clearInterval(shuffleTimer);
         shuffleTimer = null;
-        if (!keepLook) art.classList.remove('shuffle');
+        if (!keepLook) board.classList.remove('shuffle');
     }
 
-    /** The new NFT is on (printing): when it is printed the sticker lands, the status and the button change. */
-    function playReveal(it: Item, printed: boolean) {
-        landing = true;
-        const land = () => {
-            landing = false;
-            art.classList.remove('shuffle');
-            revealWait = false;
-            setSticker(it, true);
-            showStatus(T.yours(String(it.index)), 'ok');
-            renderPanel();
-        };
-        if (printed && !calm()) setTimeout(land, PRINT_MS);
-        else land();
+    /** The new NFT is on: the sticker lands, the status and the button change. */
+    function playReveal(it: Item) {
+        landing = false;
+        board.classList.remove('shuffle');
+        revealWait = false;
+        setSticker(it, true);
+        showStatus(T.yours(num(it.index)), 'ok');
+        renderPanel();
     }
 
-    art.onclick = () => {
-        if (shuffling || !shown) return;
+    board.onclick = () => {
+        if (shuffling || printing || !shown) return;
         void s.openLink(NFT_PAGE(shown.address)).catch(showError);
     };
     openBtn.onclick = () => {
@@ -478,18 +550,28 @@ export function runApp(s: Session): void {
     function renderPanel() {
         const m = minter;
         const shownState = m ?? DEFAULTS;
-        priceValue.textContent = gumText(shownState.price);
+        factPrice.textContent = `${gumText(shownState.price)} GUM`;
         const have = gum ? BigInt(gum.balance) : 0n;
         factBalance.textContent = !s.wallet ? '—' : gumLoaded ? `${gumText(have)} GUM` : '…';
         factBalance.classList.toggle('low', !!s.wallet && gumLoaded && !!m && have < m.price);
         factFee.textContent = T.feeValue(tonText(costTon(shownState)));
         // the next number is the collection's counter (the minter keeps the same), known even without the minter
         const top = m?.nextIndex ?? collectionTop;
-        nextValue.textContent = top !== null ? num(top) : '#—';
-        nextValue.classList.toggle('unknown', top === null);
+        const name = top !== null ? `TSB ${num(top)}` : 'TSB #…';
+        if (ntName.textContent !== name) {
+            ntName.textContent = name;
+            nametag.setAttribute('aria-label', `${T.next}: ${name}`);
+            // the new number is written on the tag by hand
+            if (top !== null && !calm()) {
+                ntName.classList.remove('write');
+                void ntName.offsetWidth;
+                ntName.classList.add('write');
+            }
+        }
+        nametag.classList.toggle('unknown', top === null);
         feeHint.textContent = T.feeHint(tonText(shownState.itemTon), tonText(attachTon(shownState)));
 
-        // the mint status under the name
+        // the mint status in the top line
         const live = m ? (m.paused ? 'paused' : 'live') : minterMissing ? 'soon' : '';
         liveLine.className = live ? `live is-${live}` : 'live';
         liveLine.hidden = !live;
@@ -533,6 +615,7 @@ export function runApp(s: Session): void {
         mintLabel.textContent = label;
         mintBtn.disabled = !enabled;
         mintBtn.className = `mint-btn ${kind}`;
+        mintWrap.className = `tape-wrap ${kind}`;
         mintBtn.setAttribute('aria-busy', String(kind === 'busy'));
         openBtn.hidden = !(phase === 'done' && result && !revealWait);
 
@@ -549,6 +632,7 @@ export function runApp(s: Session): void {
         if (phase === 'done') {
             phase = 'idle';
             result = null;
+            landing = false;
             showStatus('');
             render();
             return;
@@ -593,14 +677,14 @@ export function runApp(s: Session): void {
             renderDock();
         },
         { threshold: 0.6 },
-    ).observe(mintBtn);
+    ).observe(actions); // not the button: the tape it is on is unrolled with a clip, which counts as hidden
     function renderDock() {
         dock.classList.toggle('show', dockWanted && !ctaSeen);
         dock.inert = !dock.classList.contains('show');
     }
     dockBtn.onclick = () => {
         // a purchase: bring the portrait into view, the mint plays there
-        if (phase !== 'done' && s.wallet && minter) stage.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+        if (phase !== 'done' && s.wallet && minter) hero.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
         mintBtn.click();
     };
 
@@ -697,10 +781,12 @@ export function runApp(s: Session): void {
         const src = thumbOf(it);
         if (src) img.src = src;
         pic.append(img);
-        // the frame number, as on a contact sheet; yours and the legendary ones are marked
-        const tag = $('span', 'tag', num(it.index));
-        if (mine) tag.append($('em', '', T.you));
-        t.append(pic, tag);
+        // each sticker went on a little crooked, its own way; the number is written under it with a marker
+        const n = Number(it.index % 9973n);
+        t.style.setProperty('--r', `${(((n * 37) % 9) - 4) * 0.7}deg`);
+        t.style.setProperty('--y', `${((n * 53) % 7) - 3}px`);
+        t.append(pic, $('span', 'tag', num(it.index)));
+        if (mine) t.append($('em', 'you', T.you));
         t.onclick = () => void s.openLink(NFT_PAGE(it.address)).catch(showError);
         return t;
     }
@@ -718,7 +804,15 @@ export function runApp(s: Session): void {
                 const box = $('div', 'empty');
                 box.append($('span', '', T.historyError), retry);
                 grid.replaceChildren(box);
-            } else grid.replaceChildren(...Array.from({ length: 9 }, () => $('div', 'tile skeleton')));
+            } else
+                grid.replaceChildren(
+                    ...Array.from({ length: 9 }, (_, i) => {
+                        const t = $('div', 'tile skeleton');
+                        t.style.setProperty('--r', `${(((i * 37) % 9) - 4) * 0.7}deg`);
+                        t.append($('span', 'tile-pic'));
+                        return t;
+                    }),
+                );
             return;
         }
         grid.replaceChildren(...(items.length ? items.map(tile) : [$('p', 'empty', T.historyEmpty)]));
@@ -943,7 +1037,7 @@ export function runApp(s: Session): void {
         if (s.wallet) {
             const w = $('span', 'wallet-addr');
             w.title = s.wallet;
-            w.append($('i', 'mark'), $('span', '', short(s.wallet)));
+            w.append($('span', '', short(s.wallet)));
             walletBox.replaceChildren(w);
         } else {
             const b = $('button', 'wallet-in');
@@ -956,7 +1050,7 @@ export function runApp(s: Session): void {
 
     function render() {
         document.documentElement.dataset.theme = s.scheme;
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.scheme === 'dark' ? '#100d0c' : '#ece7df');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.scheme === 'dark' ? '#141012' : '#e9e4dc');
         renderWallet();
         renderPanel();
         renderPortrait();
